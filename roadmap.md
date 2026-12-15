@@ -19,3 +19,5 @@
 - [x] Sikkerhed: gennemgå challenge-funktionernes adgang og ejerskab
 - [x] Sikkerhed: gennemgå oprettelse af nye brugerprofiler
 - [x] Sikkerhed: gennemgå screenshot-lagerets adgangsregler og verificér rettelser
+- [ ] Search Console: publish the homepage verification tag
+- [ ] Search Console: verify the published property and submit its sitemap

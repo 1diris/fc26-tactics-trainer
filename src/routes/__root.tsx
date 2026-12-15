@@ -86,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "theme-color", content: "#09090b" },
+      { name: "google-site-verification", content: "AtS8cfZGGqbNukD97xAYkw2uUsMfZOv2i8Vwa9svSSs" },
       { title: "Career Chronicles — Career Mode assistant" },
       {
         name: "description",
