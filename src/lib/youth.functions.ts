@@ -84,14 +84,18 @@ export const saveYouthPlayers = createServerFn({ method: "POST" })
     const rows = existing ?? [];
     let created = 0;
     let updated = 0;
+    const used = new Set<string>();
 
     for (const player of data.players) {
       const name = player.name.trim();
       if (!name) continue;
       // A bare surname only updates a talent when it is the only one and age or
       // position fits; otherwise the row is saved as its own talent.
-      const index = findMatchingPlayerIndex(rows, { name, age: player.age ?? null, position: player.position ?? null });
-      const current = index >= 0 ? rows[index] : undefined;
+      // Two rows of one upload are two talents (twins share surname and age):
+      // a talent this upload already created or updated is never used again.
+      const open = rows.filter((row) => !used.has(row.id));
+      const index = findMatchingPlayerIndex(open, { name, age: player.age ?? null, position: player.position ?? null });
+      const current = index >= 0 ? open[index] : undefined;
 
       if (current) {
         const patch = {
@@ -109,6 +113,7 @@ export const saveYouthPlayers = createServerFn({ method: "POST" })
           .update(patch)
           .eq("id", current.id);
         if (error) throw new Error(error.message);
+        used.add(current.id);
         updated += 1;
       } else {
         const { data: inserted, error } = await supabase
@@ -128,6 +133,7 @@ export const saveYouthPlayers = createServerFn({ method: "POST" })
           .single();
         if (error || !inserted) throw new Error(error?.message ?? "Could not save the talent.");
         rows.push(inserted);
+        used.add(inserted.id);
         created += 1;
       }
     }
