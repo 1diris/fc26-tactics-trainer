@@ -1,4 +1,4 @@
-import { findMatchingPlayerIndex } from "@/lib/player-matching";
+import type { DraftResolution } from "@/lib/player-matching";
 import type { Player, Snapshot } from "@/lib/squad";
 
 export type DiffField =
@@ -17,7 +17,8 @@ export type DiffChange = {
 };
 
 export type DraftDiff = {
-  status: "new" | "updated";
+  /** "choose": the user has to say which squad player this row is. */
+  status: "new" | "updated" | "choose";
   playerId: string | null;
   playerName: string | null;
   changes: DiffChange[];
@@ -48,6 +49,7 @@ export function diffDrafts(
   players: Player[],
   snapshots: Snapshot[],
   seasonId: string | null,
+  resolutions: readonly DraftResolution[],
 ): DraftDiff[] {
   const snapshotByPlayer = new Map<string, Snapshot>();
   for (const snapshot of snapshots) {
@@ -55,9 +57,13 @@ export function diffDrafts(
     snapshotByPlayer.set(snapshot.player_id, snapshot);
   }
 
-  return drafts.map((draft) => {
-    const index = findMatchingPlayerIndex(players, draft);
-    const player = index >= 0 ? players[index] : undefined;
+  return drafts.map((draft, draftIndex) => {
+    const resolution = resolutions[draftIndex];
+    if (resolution?.status === "choose") {
+      return { status: "choose", playerId: null, playerName: null, changes: [], changed: new Set() };
+    }
+    const player =
+      resolution?.status === "match" ? players.find((entry) => entry.id === resolution.playerId) : undefined;
     if (!player) {
       return { status: "new", playerId: null, playerName: null, changes: [], changed: new Set() };
     }
@@ -99,6 +105,7 @@ export function diffCounts(diffs: DraftDiff[]) {
   let updated = 0;
   let unchanged = 0;
   for (const diff of diffs) {
+    if (diff.status === "choose") continue;
     if (diff.status === "new") created += 1;
     else if (diff.changes.length > 0) updated += 1;
     else unchanged += 1;

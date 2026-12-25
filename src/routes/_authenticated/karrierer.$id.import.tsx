@@ -11,11 +11,18 @@ import { saveYouthPlayers } from "@/lib/youth.functions";
 import { savePlayers, type PlayerInput } from "@/lib/career.functions";
 import { autoMatchSquad } from "@/lib/fc-match.functions";
 import { sortedSeasons } from "@/lib/squad";
-import { findMatchingPlayerIndex } from "@/lib/player-matching";
+import {
+  findMatchingPlayerIndex,
+  resolveDrafts,
+  resolveImportPlayer,
+  squadForImport,
+  type DraftResolution,
+} from "@/lib/player-matching";
 import { missingFromImport } from "@/lib/missing-players";
 import { diffCounts, diffDrafts, type DiffField } from "@/lib/import-diff";
 import { formatMoney, formatWage } from "@/lib/football";
 import { PositionSelect } from "@/components/position-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Check, Loader2, Trash2, UploadCloud } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/import")({
@@ -112,10 +119,34 @@ function ImportPage() {
   }));
   const squadDrafts = withTarget.filter((draft) => draft.target !== "youth");
   const youthDrafts = withTarget.filter((draft) => draft.target === "youth");
-  const diffs = diffDrafts(withTarget, data.players, data.snapshots, activeSeason?.id ?? null);
+  // Which squad player each row belongs to. A row that could be several
+  // players is never guessed: it waits for the user's choice below.
+  const importSquad = squadForImport(data.players, data.snapshots, data.seasons, activeSeason?.id ?? null);
+  const squadResolutions = resolveDrafts(importSquad, squadDrafts);
+  let squadCursor = 0;
+  const resolutions: DraftResolution[] = withTarget.map((draft) => {
+    if (draft.target !== "youth") return squadResolutions[squadCursor++] ?? { status: "new", chosen: false };
+    return resolveDrafts(importSquad, [draft])[0] ?? { status: "new", chosen: false };
+  });
+  const needChoice = withTarget.filter(
+    (draft, index) => draft.target !== "youth" && resolutions[index]?.status === "choose",
+  ).length;
+  const choiceOptions = (index: number): string[] => {
+    const draft = withTarget[index];
+    const resolution = resolutions[index];
+    if (!draft) return [];
+    const open = resolveImportPlayer(importSquad, draft);
+    const ids = [
+      ...(open.status === "choose" ? open.indexes.flatMap((at) => importSquad[at]?.id ?? []) : []),
+      ...(resolution?.status === "choose" ? resolution.playerIds : []),
+      ...(draft.match_player_id ? [draft.match_player_id] : []),
+    ];
+    return [...new Set(ids)];
+  };
+  const diffs = diffDrafts(withTarget, data.players, data.snapshots, activeSeason?.id ?? null, resolutions);
   const counts = diffCounts(diffs.filter((_, i) => withTarget[i]?.target !== "youth"));
   const hasExistingSquad = data.players.length > 0;
-  const missingPlayers = drafts ? missingFromImport(data.players, withTarget) : [];
+  const missingPlayers = drafts ? missingFromImport(data.players, resolutions) : [];
   const toggleRemove = (pid: string) =>
     setRemoveIds((prev) => {
       const next = new Set(prev);
@@ -272,6 +303,7 @@ function ImportPage() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!activeSeason || !drafts) throw new Error("No data to save.");
+      if (needChoice > 0) throw new Error("Choose a player for the marked rows before saving.");
       let squadResult = { created: 0, updated: 0, removed: 0 };
       const removePlayerIds = missingPlayers.filter((p) => removeIds.has(p.id)).map((p) => p.id);
       if (squadDrafts.length > 0) {
@@ -583,6 +615,12 @@ function ImportPage() {
                 <span className="text-ov-muted"> · </span>
                 <span className="font-medium text-violet-400">{youthDrafts.length} to the academy</span>
               </p>
+              {needChoice > 0 && (
+                <p className="mt-2 text-sm font-medium text-amber-400" role="status">
+                  {needChoice === 1 ? "1 player needs" : `${needChoice} players need`} your choice — pick the
+                  squad player in the list before saving.
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={OUTLINE} onClick={() => setAllTargets("squad")}>
@@ -610,7 +648,7 @@ function ImportPage() {
               <button
                 type="button"
                 className={PRIMARY}
-                disabled={saveMutation.isPending}
+                disabled={saveMutation.isPending || needChoice > 0}
                 onClick={() => saveMutation.mutate()}
               >
                 {saveMutation.isPending ? "Saving…" : "Save"}
@@ -675,8 +713,12 @@ function ImportPage() {
                   const isYouth = draft.target === "youth";
                   const diff = diffs[index];
                   const isNew = !diff || diff.status === "new";
+                  const resolution = resolutions[index];
+                  const mustChoose = !isYouth && resolution?.status === "choose";
+                  const options = isYouth ? [] : choiceOptions(index);
+                  const showChoice = mustChoose || (options.length > 0 && Boolean(draft.match_player_id || draft.as_new));
                   const changedCount = diff?.changes.length ?? 0;
-                  if (onlyChanges && !isYouth && !isNew && changedCount === 0) return null;
+                  if (onlyChanges && !isYouth && !isNew && !mustChoose && changedCount === 0) return null;
                   const uncertain = new Set(draft.uncertain_fields ?? []);
                   const cell = (field: string) =>
                     uncertain.has(field) ? "bg-amber-500/10" : undefined;
@@ -703,7 +745,9 @@ function ImportPage() {
                       <td className="px-3 py-1.5 align-top">
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            isNew
+                            mustChoose
+                              ? "bg-amber-500/15 text-amber-400"
+                              : isNew
                               ? "bg-ov-accent/15 text-ov-accent"
                               : changedCount > 0
                                 ? "border border-ov-control text-ov-accent"
@@ -712,7 +756,9 @@ function ImportPage() {
                         >
                           {isYouth
                             ? "Talent"
-                            : isNew
+                            : mustChoose
+                              ? "Choose player"
+                              : isNew
                               ? "New"
                               : changedCount > 0
                                 ? "Updated"
@@ -723,8 +769,49 @@ function ImportPage() {
                         <Input
                           className="h-8 w-40 rounded-lg border-ov-control bg-transparent text-sm"
                           value={draft.name}
-                          onChange={(event) => patchDraft(index, { name: event.target.value })}
+                          onChange={(event) =>
+                            patchDraft(index, { name: event.target.value, match_player_id: null, as_new: false })
+                          }
                         />
+                        {showChoice && (
+                          <div className="mt-1.5 w-40">
+                            <Select
+                              value={draft.as_new ? "__new" : (draft.match_player_id ?? "")}
+                              onValueChange={(value) =>
+                                patchDraft(
+                                  index,
+                                  value === "__new"
+                                    ? { as_new: true, match_player_id: null }
+                                    : { as_new: false, match_player_id: value },
+                                )
+                              }
+                            >
+                              <SelectTrigger
+                                aria-label={`Choose player for ${draft.name}`}
+                                className={`h-8 w-full rounded-lg bg-transparent text-xs ${mustChoose ? "border-amber-400 text-amber-400" : "border-ov-control"}`}
+                              >
+                                <SelectValue placeholder="Choose player" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {options.map((playerId) => {
+                                  const player = importSquad.find((entry) => entry.id === playerId);
+                                  if (!player) return null;
+                                  return (
+                                    <SelectItem key={playerId} value={playerId}>
+                                      {player.name}
+                                      {player.position ? ` · ${player.position}` : ""}
+                                      {player.age != null ? ` · ${player.age}` : ""}
+                                    </SelectItem>
+                                  );
+                                })}
+                                <SelectItem value="__new">New player</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {mustChoose && resolution?.status === "choose" && (
+                              <div className="mt-1 text-[11px] text-amber-400">{resolution.reason}</div>
+                            )}
+                          </div>
+                        )}
                         {!isNew && diff?.playerName && diff.playerName !== draft.name && (
                           <div className="mt-1 text-[11px] text-ov-muted">
                             matches {diff.playerName}
@@ -847,13 +934,15 @@ function ImportPage() {
       {drafts && drafts.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ov-border bg-ov-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] backdrop-blur">
           <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
-            <span className="text-sm text-ov-muted">
-              {squadDrafts.length} to the squad · {youthDrafts.length} to the academy — not saved yet
+            <span className={`text-sm ${needChoice > 0 ? "text-amber-400" : "text-ov-muted"}`}>
+              {needChoice > 0
+                ? `Choose a player for ${needChoice} ${needChoice === 1 ? "row" : "rows"} to save`
+                : `${squadDrafts.length} to the squad · ${youthDrafts.length} to the academy — not saved yet`}
             </span>
             <button
               type="button"
               className={PRIMARY}
-              disabled={saveMutation.isPending}
+              disabled={saveMutation.isPending || needChoice > 0}
               onClick={() => saveMutation.mutate()}
             >
               {saveMutation.isPending ? "Saving…" : "Save"}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { decideMatch, nameFit, resolveSharedMatches, reviewFlags } from "./fc-auto-match";
+import { ageSupports, careerAgeBaseline, decideMatch, nameFit, resolveSharedMatches, reviewFlags } from "./fc-auto-match";
 import { findMatchingPlayerIndex } from "./player-matching";
 
 const isaac = { id: "fc-isaac", short_name: "I. Fletcher", long_name: "Isaac Andrew Fletcher", age: 23, positions: ["CM", "CAM"], overall: 62 };
@@ -129,5 +129,43 @@ describe("signing a player", () => {
     expect(reuses("Fletcher")).toBe(false);
     expect(reuses("I. Fletcher")).toBe(true);
     expect(reuses("Isaac Fletcher")).toBe(true);
+  });
+});
+
+describe("age across seasons", () => {
+  // Database age 23 when the career starts; he ages one year per season.
+  const inSeason = (season, position = "CM") => ({ name: "Isaac Fletcher", age: 23 + season - 1, position, seasonsPlayed: season - 1 });
+  test("the same player still matches in seasons 1, 3 and 5", () => {
+    for (const season of [1, 3, 5]) {
+      expect(decideMatch(inSeason(season), [isaac])).toEqual({ status: "matched", id: "fc-isaac" });
+    }
+  });
+  test("a retrained position alone does not block a full-name match", () => {
+    for (const season of [1, 3, 5]) {
+      expect(decideMatch(inSeason(season, "CB"), [isaac])).toEqual({ status: "matched", id: "fc-isaac" });
+    }
+  });
+  test("the age is compared with database age plus seasons played, within one year", () => {
+    expect(ageSupports(27, 23, 4)).toBe(true);
+    expect(ageSupports(28, 23, 4)).toBe(true);
+    expect(ageSupports(26, 23, 4)).toBe(true);
+    expect(ageSupports(27, 23, 0, careerAgeBaseline([0, 0, 1]))).toBe(false);
+    expect(ageSupports(23, 23, 4)).toBe(false);
+    // Season 5 without counting the seasons: the retrained player is not confirmed.
+    expect(decideMatch({ name: "Isaac Fletcher", age: 27, position: "CB" }, [isaac]).status).toBe("review");
+  });
+  test("a save that runs a year ahead of the database is measured, not guessed", () => {
+    const ahead = careerAgeBaseline([1, 1, 2, 1]);
+    expect(ahead).toEqual({ years: 1, calibrated: true });
+    expect(ageSupports(25, 23, 0, ahead)).toBe(true);
+    expect(ageSupports(26, 23, 0, ahead)).toBe(false);
+    expect(ageSupports(29, 23, 4, ahead)).toBe(true);
+    expect(careerAgeBaseline([1, 2])).toEqual({ years: 0, calibrated: false });
+    expect(ageSupports(25, 23, 0)).toBeNull();
+  });
+  test("existing matches are judged with the seasons played", () => {
+    const row = (seasonsPlayed) => ({ id: "p", name: "Isaac Fletcher", age: 27, seasonsPlayed, position: "CB", source: "auto", match: isaac });
+    expect(reviewFlags([row(4)]).size).toBe(0);
+    expect(reviewFlags([row(0), ...[1, 2, 3].map((n) => ({ ...row(0), id: `t${n}`, name: "Jack Fletcher", age: 18, match: { ...jackDb, id: `fc-${n}` } }))]).has("p")).toBe(true);
   });
 });

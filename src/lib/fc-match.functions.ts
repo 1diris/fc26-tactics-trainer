@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import {
-  careerAgeOffset,
+  careerAgeBaseline,
+  positionSupports,
   decideMatch,
   nameFit,
   nameTokens,
@@ -98,19 +99,33 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
       return { checked: 0, matched: 0, review: 0, remaining: 0 };
     }
 
-    const { data: snapshots } = await supabase
-      .from("player_snapshots")
-      .select("player_id, overall, age, position, created_at")
-      .eq("career_id", data.careerId)
-      .order("created_at", { ascending: false });
+    const [{ data: seasons }, { data: snapshots }] = await Promise.all([
+      supabase.from("seasons").select("id, sort_order").eq("career_id", data.careerId),
+      supabase
+        .from("player_snapshots")
+        .select("player_id, season_id, overall, age, position, created_at")
+        .eq("career_id", data.careerId)
+        .order("created_at", { ascending: false }),
+    ]);
 
-    const latest = new Map<string, { overall: number | null; age: number | null; position: string | null }>();
+    // Seasons played since the career started, per season: ages are compared
+    // with database age plus this, never with the raw database age.
+    const seasonIndex = new Map(
+      [...(seasons ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((season, index) => [season.id, index]),
+    );
+    const latest = new Map<
+      string,
+      { overall: number | null; age: number | null; position: string | null; seasonsPlayed: number }
+    >();
     for (const snapshot of snapshots ?? []) {
-      if (!latest.has(snapshot.player_id)) {
+      const seasonsPlayed = seasonIndex.get(snapshot.season_id) ?? 0;
+      const known = latest.get(snapshot.player_id);
+      if (!known || seasonsPlayed > known.seasonsPlayed) {
         latest.set(snapshot.player_id, {
           overall: snapshot.overall,
           age: snapshot.age,
           position: snapshot.position,
+          seasonsPlayed,
         });
       }
     }
@@ -118,25 +133,32 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
     // Database players already used in this squad can never be given out again.
     const linked = squad.filter((player) => player.fc_player_id);
     const takenIds = new Set(linked.flatMap((player) => (player.fc_player_id ? [player.fc_player_id] : [])));
-    let ageOffset: number | null = null;
+    const gaps: number[] = [];
     if (takenIds.size > 0) {
       const { data: linkedRows } = await supabase
         .from("fc_players")
         .select("id, short_name, long_name, age")
         .in("id", [...takenIds]);
       const byId = new Map((linkedRows ?? []).map((row) => [row.id, row]));
-      ageOffset = careerAgeOffset(
-        linked.flatMap((player) => {
-          const match = player.fc_player_id ? byId.get(player.fc_player_id) : undefined;
-          const age = latest.get(player.id)?.age;
-          if (!match || age == null || match.age == null) return [];
-          const fit = player.fc_match_source === "manual" ? "full" : nameFit(player.name, match);
-          return fit === "full" || fit === "initial" ? [age - match.age] : [];
-        }),
-      );
+      for (const player of linked) {
+        const match = player.fc_player_id ? byId.get(player.fc_player_id) : undefined;
+        const snapshot = latest.get(player.id);
+        if (!match || snapshot?.age == null || match.age == null) continue;
+        const fit = player.fc_match_source === "manual" ? "full" : nameFit(player.name, match);
+        if (fit === "full" || fit === "initial") gaps.push(snapshot.age - snapshot.seasonsPlayed - match.age);
+      }
     }
 
-    const decisions = new Map<string, MatchDecision>();
+    type Candidate = {
+      id: string;
+      short_name: string;
+      long_name: string | null;
+      overall: number | null;
+      age: number | null;
+      positions: string[] | null;
+      nationality_name: string | null;
+    };
+    const candidatesByPlayer = new Map<string, Candidate[]>();
     for (const player of unmatched) {
       const lastName = nameTokens(player.name).at(-1);
       if (!lastName || lastName.length < 2) continue;
@@ -152,7 +174,29 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
         .select("id, short_name, long_name, overall, age, positions, nationality_name")
         .or(`short_name.ilike.%${pattern}%,long_name.ilike.%${pattern}%`)
         .limit(300);
+      candidatesByPlayer.set(player.id, candidates ?? []);
 
+      // A first import has no links to measure the save's head start on, so
+      // players with one clear namesake in their own position are used too.
+      const snapshot = latest.get(player.id);
+      const clear = (candidates ?? []).filter((candidate) => {
+        const fit = nameFit(player.name, candidate);
+        return (
+          (fit === "full" || fit === "initial") &&
+          positionSupports(snapshot?.position ?? player.primary_position, candidate.positions) === true
+        );
+      });
+      const only = clear[0];
+      if (clear.length === 1 && only?.age != null && snapshot?.age != null) {
+        gaps.push(snapshot.age - snapshot.seasonsPlayed - only.age);
+      }
+    }
+    const baseline = careerAgeBaseline(gaps);
+
+    const decisions = new Map<string, MatchDecision>();
+    for (const player of unmatched) {
+      const candidates = candidatesByPlayer.get(player.id);
+      if (!candidates) continue;
       const snapshot = latest.get(player.id);
       decisions.set(
         player.id,
@@ -163,10 +207,11 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
             position: snapshot?.position ?? player.primary_position,
             overall: snapshot?.overall ?? null,
             nationality: player.nationality,
+            seasonsPlayed: snapshot?.seasonsPlayed ?? 0,
           },
-          candidates ?? [],
+          candidates,
           takenIds,
-          ageOffset,
+          baseline,
         ),
       );
     }

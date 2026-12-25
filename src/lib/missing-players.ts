@@ -1,9 +1,17 @@
-import { findMatchingPlayerIndex, type MatchablePlayer } from "./player-matching";
+import type { DraftResolution } from "./player-matching";
 
-/** Squad players that no imported row matches — candidates for removal. */
-export function missingFromImport<T extends MatchablePlayer>(
-  squad: T[],
-  imported: MatchablePlayer[],
+/**
+ * Squad players that no imported row points to — candidates for removal.
+ * A player who is still one of the choices for an undecided row is not listed.
+ */
+export function missingFromImport<T extends { id: string }>(
+  squad: readonly T[],
+  resolutions: readonly DraftResolution[],
 ): T[] {
-  return squad.filter((player) => findMatchingPlayerIndex(imported, player) < 0);
+  const covered = new Set<string>();
+  for (const resolution of resolutions) {
+    if (resolution.status === "match") covered.add(resolution.playerId);
+    else if (resolution.status === "choose") resolution.playerIds.forEach((id) => covered.add(id));
+  }
+  return squad.filter((player) => !covered.has(player.id));
 }

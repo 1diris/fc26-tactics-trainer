@@ -25,6 +25,8 @@ export type SquadCandidate = {
   position?: string | null;
   overall?: number | null;
   nationality?: string | null;
+  /** Seasons between the career's first season and the season the age is from. */
+  seasonsPlayed?: number;
 };
 
 const LETTERS: Record<string, string> = {
@@ -146,24 +148,42 @@ export function nameFit(squadName: string, player: Pick<DatabaseCandidate, "shor
   return stronger(byShort, byLong);
 }
 
+/** Years a career age may differ from database age plus seasons played. */
+export const AGE_TOLERANCE = 1;
+
 /**
- * How far career ages run ahead of the database, taken from links whose names
- * agree. Null when there are too few to tell.
+ * How a save's ages relate to the database when the career starts. Saves often
+ * run a year ahead of the database from day one; `years` is that head start,
+ * measured on links whose names agree, and `calibrated` says it was measured.
  */
-export function careerAgeOffset(gaps: readonly number[]): number | null {
-  if (gaps.length < 3) return null;
+export type AgeBaseline = { years: number; calibrated: boolean };
+
+export const NO_BASELINE: AgeBaseline = { years: 0, calibrated: false };
+
+/** `gaps` are career age minus seasons played minus database age, per trusted link. */
+export function careerAgeBaseline(gaps: readonly number[]): AgeBaseline {
+  if (gaps.length < 3) return NO_BASELINE;
   const sorted = [...gaps].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? null;
+  return { years: sorted[Math.floor(sorted.length / 2)] ?? 0, calibrated: true };
 }
 
-/** true = supports the link, false = contradicts it, null = cannot tell. */
-export function ageSupports(squadAge: number | null | undefined, databaseAge: number | null | undefined, offset: number | null): boolean | null {
+/**
+ * Compares the career age with database age plus the seasons played since the
+ * career started. true = supports the link, false = contradicts it, null =
+ * cannot tell.
+ */
+export function ageSupports(
+  squadAge: number | null | undefined,
+  databaseAge: number | null | undefined,
+  seasonsPlayed = 0,
+  baseline: AgeBaseline = NO_BASELINE,
+): boolean | null {
   if (squadAge == null || databaseAge == null) return null;
-  const gap = squadAge - databaseAge;
-  if (gap < -1) return false;
-  if (offset != null) return Math.abs(gap - offset) <= 2;
-  if (gap <= 3) return true;
-  return gap > 12 ? false : null;
+  const off = squadAge - (databaseAge + seasonsPlayed + baseline.years);
+  if (Math.abs(off) <= AGE_TOLERANCE) return true;
+  // Before the head start is measured, a save up to three years ahead is undecided.
+  if (!baseline.calibrated && off > 0 && off <= 3) return null;
+  return false;
 }
 
 /** true = plays there in the database, false = keeper/outfield clash, null = cannot tell. */
@@ -192,8 +212,9 @@ export function decideMatch(
   player: SquadCandidate,
   candidates: readonly DatabaseCandidate[],
   takenIds: ReadonlySet<string> = new Set(),
-  ageOffset: number | null = null,
+  baseline: AgeBaseline = NO_BASELINE,
 ): MatchDecision {
+  const seasonsPlayed = player.seasonsPlayed ?? 0;
   const named = candidates.flatMap((candidate) => {
     const fit = nameFit(player.name, candidate);
     return fit ? [{ candidate, fit }] : [];
@@ -205,7 +226,7 @@ export function decideMatch(
 
   const nation = nameTokens(player.nationality).join(" ");
   const qualified = named.flatMap(({ candidate, fit }) => {
-    const age = ageSupports(player.age, candidate.age, ageOffset);
+    const age = ageSupports(player.age, candidate.age, seasonsPlayed, baseline);
     const position = positionSupports(player.position, candidate.positions);
     if (fit === "surname" || age === false || position === false) return [];
     const strong = fit === "full" || fit === "initial";
@@ -213,7 +234,7 @@ export function decideMatch(
     let score = STRENGTH[fit] * 10 + (age ? 15 : 0) + (position ? 15 : 0);
     if (position && normalizePosition(candidate.positions?.[0]) === normalizePosition(player.position)) score += 10;
     if (player.age != null && candidate.age != null) {
-      score -= Math.min(10, Math.abs(player.age - candidate.age - (ageOffset ?? 0)) * 3);
+      score -= Math.min(10, Math.abs(player.age - candidate.age - seasonsPlayed - baseline.years) * 3);
     }
     if (player.overall != null && candidate.overall != null) {
       score += Math.max(-10, 15 - Math.abs(candidate.overall - player.overall) * 2);
@@ -255,6 +276,8 @@ export type LinkedPlayer = {
   id: string;
   name: string;
   age?: number | null;
+  /** Seasons between the career's first season and the season the age is from. */
+  seasonsPlayed?: number;
   position?: string | null;
   /** "manual", "auto", "review" or null. */
   source?: string | null;
@@ -274,9 +297,9 @@ export function reviewFlags(players: readonly LinkedPlayer[]): Map<string, strin
     const match = player.match;
     if (!match || player.age == null || match.age == null) return [];
     const fit = player.source === "manual" ? "full" : nameFit(player.name, match);
-    return fit === "full" || fit === "initial" ? [player.age - match.age] : [];
+    return fit === "full" || fit === "initial" ? [player.age - (player.seasonsPlayed ?? 0) - match.age] : [];
   });
-  const offset = careerAgeOffset(trustedGaps);
+  const baseline = careerAgeBaseline(trustedGaps);
 
   const byMatch = new Map<string, LinkedPlayer[]>();
   for (const player of linked) {
@@ -299,7 +322,7 @@ export function reviewFlags(players: readonly LinkedPlayer[]): Map<string, strin
     if (!match || player.source === "manual" || flags.has(player.id)) continue;
     if (!nameFit(player.name, match)) {
       flags.set(player.id, `Name does not fit ${match.short_name}.`);
-    } else if (ageSupports(player.age, match.age, offset) === false) {
+    } else if (ageSupports(player.age, match.age, player.seasonsPlayed ?? 0, baseline) === false) {
       flags.set(player.id, `Age does not fit ${match.short_name} (${match.age}).`);
     } else if (positionSupports(player.position, match.positions) === false) {
       flags.set(player.id, `Position does not fit ${match.short_name}.`);

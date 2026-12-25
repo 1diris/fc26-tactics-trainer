@@ -88,12 +88,15 @@ export const saveYouthPlayers = createServerFn({ method: "POST" })
     for (const player of data.players) {
       const name = player.name.trim();
       if (!name) continue;
-      const index = findMatchingPlayerIndex(rows, { name });
+      // A bare surname only updates a talent when it is the only one and age or
+      // position fits; otherwise the row is saved as its own talent.
+      const index = findMatchingPlayerIndex(rows, { name, age: player.age ?? null, position: player.position ?? null });
       const current = index >= 0 ? rows[index] : undefined;
 
       if (current) {
         const patch = {
-          name,
+          // A bare surname never replaces a fuller stored name.
+          name: name.split(/\s+/).length < current.name.split(/\s+/).length ? current.name : name,
           position: player.position ?? current.position,
           age: player.age ?? current.age,
           overall: player.overall ?? current.overall,

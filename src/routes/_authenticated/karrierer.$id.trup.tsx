@@ -278,6 +278,8 @@ function SquadPage() {
   );
 
   // Existing links are only flagged here; nothing is changed without the user.
+  // Ages are compared with database age plus the seasons played so far.
+  const seasonsPlayed = Math.max(0, seasons.findIndex((season) => season.id === activeSeason?.id));
   const reviews = useMemo(
     () =>
       reviewFlags(
@@ -285,12 +287,13 @@ function SquadPage() {
           id: row.player.id,
           name: row.player.name,
           age: row.current?.age ?? null,
+          seasonsPlayed,
           position: row.position,
           source: row.player.fc_match_source ?? null,
           match: row.fc,
         })),
       ),
-    [all],
+    [all, seasonsPlayed],
   );
   const [onlyReview, setOnlyReview] = useState(false);
   const showOnlyReview = onlyReview && reviews.size > 0;

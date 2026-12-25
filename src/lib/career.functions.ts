@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
-import { findMatchingPlayerIndex } from "@/lib/player-matching";
+import { findMatchingPlayerIndex, resolveDrafts, squadForImport } from "@/lib/player-matching";
 import type { FcOriginal } from "@/lib/valuation";
 
 const playerInput = z.object({
@@ -20,6 +20,10 @@ const playerInput = z.object({
   shirt_number: z.number().nullable().optional(),
   form: z.number().nullable().optional(),
   stats: z.record(z.unknown()).optional(),
+  /** Squad player the user picked for this row in the approval list. */
+  match_player_id: z.string().uuid().nullable().optional(),
+  /** The user marked this row as a new player. */
+  as_new: z.boolean().optional(),
 });
 
 export type PlayerInput = z.infer<typeof playerInput>;
@@ -354,7 +358,7 @@ export const savePlayers = createServerFn({ method: "POST" })
 
     const { data: existing, error: existingError } = await supabase
       .from("players")
-      .select("id, name")
+      .select("id, name, shirt_number, primary_position")
       .eq("career_id", data.careerId);
     if (existingError) throw new Error(existingError.message);
 
@@ -379,16 +383,40 @@ export const savePlayers = createServerFn({ method: "POST" })
       if (!input.name.trim()) continue;
       const duplicateIndex = findMatchingPlayerIndex(deduped, input);
       const previous = duplicateIndex >= 0 ? deduped[duplicateIndex] : undefined;
-      if (previous) deduped[duplicateIndex] = { ...previous, ...input };
+      // Rows the user pointed at different players stay separate.
+      const sameTarget =
+        (previous?.match_player_id ?? null) === (input.match_player_id ?? null) &&
+        Boolean(previous?.as_new) === Boolean(input.as_new);
+      if (previous && sameTarget) deduped[duplicateIndex] = { ...previous, ...input };
       else deduped.push(input);
+    }
+
+    // Every row is settled before anything is written. A row that could be
+    // several squad players is never guessed: the user chooses in the list.
+    const [{ data: seasonRows }, { data: ageRows }] = await Promise.all([
+      supabase.from("seasons").select("id, sort_order").eq("career_id", data.careerId),
+      supabase
+        .from("player_snapshots")
+        .select("player_id, season_id, age, position")
+        .eq("career_id", data.careerId),
+    ]);
+    const resolutions = resolveDrafts(
+      squadForImport(existing ?? [], ageRows ?? [], seasonRows ?? [], data.seasonId),
+      deduped,
+    );
+    const undecided = deduped.filter((_, index) => resolutions[index]?.status === "choose");
+    if (undecided.length > 0) {
+      throw new Error(
+        `Choose which player ${undecided.map((input) => `"${input.name.trim()}"`).join(", ")} is before saving.`,
+      );
     }
 
     let created = 0;
     let updated = 0;
 
-    for (const input of deduped) {
-      const existingIndex = findMatchingPlayerIndex(existing ?? [], input);
-      let playerId = existingIndex >= 0 ? existing?.[existingIndex]?.id : undefined;
+    for (const [inputIndex, input] of deduped.entries()) {
+      const resolution = resolutions[inputIndex];
+      let playerId = resolution?.status === "match" ? resolution.playerId : undefined;
 
       if (!playerId) {
         const { data: inserted, error } = await supabase
@@ -406,7 +434,6 @@ export const savePlayers = createServerFn({ method: "POST" })
           .single();
         if (error || !inserted) throw new Error(error?.message ?? "Could not save player.");
         playerId = inserted.id;
-        existing?.push({ id: playerId, name: input.name.trim() });
         created += 1;
       } else {
         const patch: {
