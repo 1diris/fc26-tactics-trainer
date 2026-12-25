@@ -31,4 +31,4 @@
 ## Minimal premium redesign
 - [x] Redesign Overview only; keep removed sections accessible in Transfers and Squad.
 - [x] Compare before/after on iPhone and desktop; check navigation and accessibility.
-- [ ] Stage two: other pages and dialogs (waiting for user approval of Overview).
+- [ ] Stage two: other pages, dialogs, dropdown menus and toast notifications (waiting for user approval of Overview).
