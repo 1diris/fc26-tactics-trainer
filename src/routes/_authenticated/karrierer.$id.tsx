@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -48,6 +48,7 @@ const NAV_ITEMS = [
 
 function CareerLayout() {
   const { id } = useParams({ from: "/_authenticated/karrierer/$id" });
+  const isOverview = useRouterState({ select: (state) => state.location.pathname.replace(/\/$/, "") === `/karrierer/${id}` });
   const { data } = useSuspenseQuery(careerDataQuery(id));
   const queryClient = useQueryClient();
   const changeSeason = useServerFn(setCurrentSeason);
@@ -61,7 +62,7 @@ function CareerLayout() {
   });
 
   return (
-    <div className="min-h-screen bg-ov-bg">
+    <div className={`min-h-screen bg-ov-bg${isOverview ? " minimal-overview-shell" : ""}`}>
       <AppHeader />
       <div className="border-b border-ov-line bg-ov-bg font-body">
         <div className="mx-auto max-w-[1200px] px-5 pt-6 pb-6 sm:pb-0">

@@ -27,3 +27,8 @@
 - [x] Unify squad needs, truthful depth alerts and displayed potential across pages.
 - [x] Polish challenge English, navigation, budget/contract cards and My careers styling.
 - [x] Verify desktop/mobile and saved/unsaved lineups; report each cause and fix.
+
+## Minimal premium redesign
+- [x] Redesign Overview only; keep removed sections accessible in Transfers and Squad.
+- [x] Compare before/after on iPhone and desktop; check navigation and accessibility.
+- [ ] Stage two: other pages and dialogs (waiting for user approval of Overview).

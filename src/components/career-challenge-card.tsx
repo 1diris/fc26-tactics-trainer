@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { challenges, currentRank, score, type Completion } from "@/lib/challenges/catalogue";
 import { getCareerChallenges, startChallenge } from "@/lib/challenges.functions";
 
-export function CareerChallengeCard({ careerId, club, seasonIndex }: { careerId: string; club: string; seasonIndex: number }) {
+export function CareerChallengeCard({ careerId, club, seasonIndex, compact = false }: { careerId: string; club: string; seasonIndex: number; compact?: boolean }) {
   const fetchRuns = useServerFn(getCareerChallenges);
   const start = useServerFn(startChallenge);
   const navigate = useNavigate();
@@ -37,6 +37,17 @@ export function CareerChallengeCard({ careerId, club, seasonIndex }: { careerId:
     const season = Math.min(Math.max(seasonIndex, 1), challenge.seasons);
     const open = (challenge.seasonGoals.find((s) => s.season === season)?.goals ?? []).filter((g) => !completions[g.id]?.completed).slice(0, 3);
     const pct = Math.max(0, Math.min(100, (points / challenge.maxPoints) * 100));
+    if (compact) {
+      return (
+        <Link to="/challenges/$challengeId" params={{ challengeId: challenge.id }} className="overview-row block rounded-xl bg-ov-card p-4" aria-label={`${challenge.title} · ${points} of ${challenge.maxPoints} points`}>
+          <span className="flex items-center justify-between gap-4">
+            <span className="flex min-w-0 items-center gap-3"><Trophy className="size-4 shrink-0 text-ov-muted" aria-hidden /><span className="truncate text-[15px]">{challenge.title}</span></span>
+            <span className="shrink-0 text-[13px] tabular-nums text-ov-muted">{points}/{challenge.maxPoints}</span>
+          </span>
+          <span role="progressbar" aria-label="Challenge progress" aria-valuemin={0} aria-valuemax={challenge.maxPoints} aria-valuenow={Math.max(0, Math.min(challenge.maxPoints, points))} className="mt-3 block h-1 overflow-hidden rounded-xl bg-ov-line"><span className="block h-full bg-ov-muted" style={{ width: `${pct}%` }} /></span>
+        </Link>
+      );
+    }
     return (
       <section className="rounded-2xl border border-ov-border bg-ov-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -60,11 +71,11 @@ export function CareerChallengeCard({ careerId, club, seasonIndex }: { careerId:
 
   const clubLower = club.trim().toLowerCase();
   return (
-    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-ov-border bg-ov-card px-6 py-5">
-      <div className="flex items-center gap-3"><Trophy className="size-5 text-ov-accent" /><div><h2 className="font-body text-[15px] font-semibold">Challenge</h2><p className="text-sm text-ov-muted">Add a challenge to track goals for this career.</p></div></div>
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex h-11 items-center rounded-[10px] border border-ov-control px-4 text-sm font-medium">Add challenge</button>
+    <section className={compact ? "" : "flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-ov-border bg-ov-card px-6 py-5"}>
+      {!compact && <div className="flex items-center gap-3"><Trophy className="size-5 text-ov-accent" /><div><h2 className="font-body text-[15px] font-semibold">Challenge</h2><p className="text-sm text-ov-muted">Add a challenge to track goals for this career.</p></div></div>}
+      <button type="button" onClick={() => setOpen(true)} className={compact ? "overview-row inline-flex min-h-11 items-center gap-2 rounded-xl text-[15px] text-ov-muted" : "inline-flex h-11 items-center rounded-[10px] border border-ov-control px-4 text-sm font-medium"}>{compact && <Trophy className="size-4" aria-hidden />}Add challenge</button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className={compact ? "minimal-overview-dialog" : undefined}>
           <DialogHeader><DialogTitle>Add challenge</DialogTitle></DialogHeader>
           <div className="space-y-3">
             {challenges.map((c) => (

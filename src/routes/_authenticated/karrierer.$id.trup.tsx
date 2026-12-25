@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { careerDataQuery } from "@/lib/career-queries";
 import {
+  averageOf,
   buildSquad,
   contractYear,
   isContractExpiring,
@@ -439,6 +440,18 @@ function SquadPage() {
           {all.length} players · Avg. OVR {avgOvr} · Avg. POT {avgPot}
         </p>
       </div>
+
+      <details className="rounded-xl border border-ov-border bg-ov-card px-5">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ov-muted">Squad distribution & wages</summary>
+        <div className="grid gap-4 border-t border-ov-line py-4 sm:grid-cols-4">
+          {([{ label: "Goalkeeper", group: "Målmand" }, { label: "Defence", group: "Forsvar" }, { label: "Midfield", group: "Midtbane" }, { label: "Attack", group: "Angreb" }] as const).map(({ label, group }) => {
+            const groupRows = all.filter((row) => row.position && (POSITION_GROUPS[group] ?? []).includes(row.position));
+            const average = averageOf(groupRows.map((row) => row.current?.overall));
+            return <p key={group} className="text-sm">{label}<span className="mt-1 block text-ov-muted">{groupRows.length} players · Avg. OVR {average != null ? Math.round(average) : "–"}</span></p>;
+          })}
+        </div>
+        <p className="border-t border-ov-line py-4 text-sm text-ov-muted">Wages / week <span className="ml-2 tabular-nums text-ov-text">{formatMoney(all.reduce((sum, row) => sum + (row.current?.wage ?? 0), 0) || null)}</span></p>
+      </details>
 
       {/* Toolbar */}
       <div className="space-y-3">
