@@ -350,11 +350,13 @@ export const signMarketPlayer = createServerFn({ method: "POST" })
     const byFc = (existing ?? []).find((row) => row.fc_player_id === data.fcPlayerId);
     // A squad player linked to someone else is a different person, and a
     // shared surname is not enough to treat an unlinked one as this signing.
-    const byName = (existing ?? []).find((row) => {
+    const named = (existing ?? []).filter((row) => {
       if (row.fc_player_id) return false;
       const fit = nameFit(row.name, fc);
       return fit === "full" || fit === "initial" || fit === "known-as";
     });
+    // With several fitting squad players the first one is never taken.
+    const byName = named.length === 1 ? named[0] : undefined;
     const match = byFc ?? byName ?? null;
     let playerId = match?.id ?? null;
     const alreadyInSquad = playerId !== null;
