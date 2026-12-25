@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -50,6 +50,7 @@ import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
 import { lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
 import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
+import { TacticLoadGuard } from "@/lib/tactic-load-guard";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/taktik")({
   staticData: { sitemap: false },
@@ -84,11 +85,20 @@ function TacticsPage() {
     queryFn: () => fetchTactic({ data: { careerId: id, seasonId, name: tacticName } }),
   });
 
-  const [formation, setFormation] = useState("4-3-3");
-  const [lineup, setLineup] = useState<Record<string, string | null>>({});
-  const [settings, setSettings] = useState<TacticSettings>(() => defaultSettings());
-  const [roles, setRoles] = useState<Record<string, SlotRole>>({});
-  const [notes, setNotes] = useState("");
+  const loadGuard = useRef(new TacticLoadGuard());
+  const loadKey = JSON.stringify([id, seasonId, tacticName]);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const lineupLoaded = loadedKey === loadKey && tacticQuery.isSuccess && !tacticQuery.isFetching;
+  const [formation, updateFormation] = useState("4-3-3");
+  const [lineup, updateLineup] = useState<Record<string, string | null>>({});
+  const [settings, updateSettings] = useState<TacticSettings>(() => defaultSettings());
+  const [roles, updateRoles] = useState<Record<string, SlotRole>>({});
+  const [notes, updateNotes] = useState("");
+  const setFormation: typeof updateFormation = (value) => { loadGuard.current.edit(loadKey); updateFormation(value); };
+  const setLineup: typeof updateLineup = (value) => { loadGuard.current.edit(loadKey); updateLineup(value); };
+  const setSettings: typeof updateSettings = (value) => { loadGuard.current.edit(loadKey); updateSettings(value); };
+  const setRoles: typeof updateRoles = (value) => { loadGuard.current.edit(loadKey); updateRoles(value); };
+  const setNotes: typeof updateNotes = (value) => { loadGuard.current.edit(loadKey); updateNotes(value); };
   const [activeSlot, setActiveSlot] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const [suggestion, setSuggestion] = useState<LineupSuggestion | null>(null);
@@ -100,29 +110,33 @@ function TacticsPage() {
 
   useEffect(() => {
     const tactic = tacticQuery.data;
-    if (tacticQuery.isPending) return;
+    const ready = tacticQuery.isSuccess && !tacticQuery.isFetching;
+    const apply = loadGuard.current.consume(loadKey, ready);
+    if (!ready) return;
+    setLoadedKey(loadKey);
+    if (!apply) return;
     setSuggestion(null);
     if (!tactic) {
-      setFormation("4-3-3");
-      setLineup({});
-      setRoles({});
-      setSettings(defaultSettings());
-      setNotes("");
+      updateFormation("4-3-3");
+      updateLineup({});
+      updateRoles({});
+      updateSettings(defaultSettings());
+      updateNotes("");
       return;
     }
     const stored = (tactic.settings as (TacticSettings & { roles?: unknown }) | null) ?? {};
     const { roles: storedRoles, ...rest } = stored as Record<string, unknown>;
-    setFormation(tactic.formation);
-    setLineup((tactic.lineup as Record<string, string | null>) ?? {});
-    setSettings({ ...defaultSettings(), ...(rest as TacticSettings) });
-    setRoles(
+    updateFormation(tactic.formation);
+    updateLineup((tactic.lineup as Record<string, string | null>) ?? {});
+    updateSettings({ ...defaultSettings(), ...(rest as TacticSettings) });
+    updateRoles(
       normalizeRoles(
         findFormation(tactic.formation).slots,
         (storedRoles as Record<string, SlotRole> | undefined) ?? null,
       ),
     );
-    setNotes(tactic.notes ?? "");
-  }, [tacticQuery.data, tacticQuery.isPending]);
+    updateNotes(tactic.notes ?? "");
+  }, [loadKey, tacticQuery.data, tacticQuery.isSuccess, tacticQuery.isFetching]);
 
   const rows = useMemo(
     () => buildSquad(data.seasons, data.players, data.snapshots, seasonId, data.fcPlayers),
@@ -134,7 +148,7 @@ function TacticsPage() {
   const usedIds = new Set(Object.values(lineup).filter(Boolean) as string[]);
 
   useEffect(() => {
-    setRoles((prev) => normalizeRoles(shape.slots, prev));
+    updateRoles((prev) => normalizeRoles(shape.slots, prev));
   }, [formation]);
 
   const tacticList = tacticListQuery.data ?? [];
@@ -308,6 +322,7 @@ function TacticsPage() {
   }
 
   function autoFill() {
+    if (!lineupLoaded) return;
     const result = suggestLineup(shape, rows);
     setLineup(result.lineup);
     setRoles((prev) => normalizeRoles(shape.slots, { ...result.roles, ...prev }));
@@ -526,14 +541,15 @@ function TacticsPage() {
           <span className="flex items-center gap-1.5">
             <i className="h-2.5 w-2.5 rounded-full border-2 border-ov-warn" /> Weak spot
           </span>
-          <span className="ml-auto">Tap or drag a position to edit</span>
+          <span className="ml-auto touch-pitch-hint">Tap a position to change player</span>
+          <span className="ml-auto desktop-pitch-hint">Tap or drag a position to edit</span>
         </div>
       </section>
 
       {/* 2. Suggest lineup and Save tactics */}
       <section aria-label="Lineup actions" className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" className={SECONDARY} onClick={autoFill} disabled={rows.length === 0}>
+          <button type="button" className={SECONDARY} onClick={autoFill} disabled={rows.length === 0 || !lineupLoaded}>
             Suggest lineup
           </button>
           <button

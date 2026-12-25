@@ -34,3 +34,7 @@
 - [x] Overview approved as the design reference; "below club level" wording, league dot removed.
 - [x] Stage two: Squad, Tactics, Transfers, header, bottom navigation, dialogs, menus and notifications (waiting for user approval).
 - [ ] Stage three: Academy, Import, player profile, career list, Challenges and login (after approval of stage two).
+
+## Tactics touch and loading fixes
+- [x] Keep tap-to-choose hint on touch and drag hint on desktop.
+- [x] Prevent late tactic loads from replacing suggestions or unsaved edits; test a slow connection.
