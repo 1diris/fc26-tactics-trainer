@@ -98,7 +98,8 @@ function ImportPage() {
       void queryClient.invalidateQueries({ queryKey: ["career", id] });
       toast.success(
         result.remaining > 0
-          ? `${result.matched} players matched · ${result.remaining} still unmatched.`
+          ? `${result.matched} players matched · ${result.remaining} still unmatched` +
+            (result.review > 0 ? ` (${result.review} need review).` : ".")
           : `${result.matched} players matched.`,
       );
     },

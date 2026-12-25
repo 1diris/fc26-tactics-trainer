@@ -1,8 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { findMatchingPlayerIndex } from "@/lib/player-matching";
-import { normalizePosition, playerKey } from "@/lib/football";
+import {
+  careerAgeOffset,
+  decideMatch,
+  nameFit,
+  nameTokens,
+  resolveSharedMatches,
+  type MatchDecision,
+} from "@/lib/fc-auto-match";
 
 const FC_COLUMNS =
   "id, external_id, short_name, long_name, positions, overall, potential, value_eur, wage_eur, age, club_name, league_name, face_url";
@@ -37,6 +43,27 @@ export const setPlayerFcMatch = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    if (data.fcPlayerId) {
+      // Two players in one squad can never share a database player.
+      const { data: player } = await context.supabase
+        .from("players")
+        .select("career_id")
+        .eq("id", data.playerId)
+        .maybeSingle();
+      if (player) {
+        const { data: holders } = await context.supabase
+          .from("players")
+          .select("name")
+          .eq("career_id", player.career_id)
+          .eq("fc_player_id", data.fcPlayerId)
+          .neq("id", data.playerId)
+          .limit(1);
+        const holder = holders?.[0];
+        if (holder) {
+          throw new Error(`${holder.name} is already matched to this player. Change that match first.`);
+        }
+      }
+    }
     const { error } = await context.supabase
       .from("players")
       .update({
@@ -50,8 +77,9 @@ export const setPlayerFcMatch = createServerFn({ method: "POST" })
 
 /**
  * Tries to link every unmatched squad player to the FC 26 database.
- * Candidates are scored on position, age and overall; only a clear winner is
- * stored, so uncertain cases stay available for manual matching.
+ * Existing links are never changed. A link is stored only when the first name
+ * or initial fits, age and position support it, and no other squad player has
+ * the same database player; uncertain players are left unmatched for review.
  */
 export const autoMatchSquad = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -60,22 +88,20 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
     const { supabase } = context;
     const { data: players, error } = await supabase
       .from("players")
-      .select("id, name, shirt_number, nationality, primary_position, fc_player_id")
+      .select("id, name, nationality, primary_position, fc_player_id, fc_match_source")
       .eq("career_id", data.careerId);
     if (error) throw new Error(error.message);
 
-    const unmatched = (players ?? []).filter((player) => !player.fc_player_id);
+    const squad = players ?? [];
+    const unmatched = squad.filter((player) => !player.fc_player_id);
     if (unmatched.length === 0) {
-      return { checked: 0, matched: 0, ambiguous: 0, remaining: 0 };
+      return { checked: 0, matched: 0, review: 0, remaining: 0 };
     }
 
     const { data: snapshots } = await supabase
       .from("player_snapshots")
       .select("player_id, overall, age, position, created_at")
-      .in(
-        "player_id",
-        unmatched.map((player) => player.id),
-      )
+      .eq("career_id", data.careerId)
       .order("created_at", { ascending: false });
 
     const latest = new Map<string, { overall: number | null; age: number | null; position: string | null }>();
@@ -89,17 +115,36 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
       }
     }
 
-    let matched = 0;
-    let ambiguous = 0;
+    // Database players already used in this squad can never be given out again.
+    const linked = squad.filter((player) => player.fc_player_id);
+    const takenIds = new Set(linked.flatMap((player) => (player.fc_player_id ? [player.fc_player_id] : [])));
+    let ageOffset: number | null = null;
+    if (takenIds.size > 0) {
+      const { data: linkedRows } = await supabase
+        .from("fc_players")
+        .select("id, short_name, long_name, age")
+        .in("id", [...takenIds]);
+      const byId = new Map((linkedRows ?? []).map((row) => [row.id, row]));
+      ageOffset = careerAgeOffset(
+        linked.flatMap((player) => {
+          const match = player.fc_player_id ? byId.get(player.fc_player_id) : undefined;
+          const age = latest.get(player.id)?.age;
+          if (!match || age == null || match.age == null) return [];
+          const fit = player.fc_match_source === "manual" ? "full" : nameFit(player.name, match);
+          return fit === "full" || fit === "initial" ? [age - match.age] : [];
+        }),
+      );
+    }
 
+    const decisions = new Map<string, MatchDecision>();
     for (const player of unmatched) {
-      const lastName = playerKey(player.name).split(" ").filter(Boolean).at(-1);
+      const lastName = nameTokens(player.name).at(-1);
       if (!lastName || lastName.length < 2) continue;
 
-      // Navne i FC-databasen kan have accenter (fx "Sánchez"), så vi gør
-      // søgemønsteret tolerant over for bogstaver der ofte har accent.
+      // Names in the database can carry accents (e.g. "Sánchez"), so letters
+      // that often have one are matched loosely; the name rules decide after.
       const pattern = [...lastName]
-        .map((char) => ("aeiouycnszgo".includes(char) ? "_" : char))
+        .map((char) => ("aeiouycnszgodl".includes(char) ? "_" : char))
         .join("");
 
       const { data: candidates } = await supabase
@@ -107,74 +152,48 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
         .select("id, short_name, long_name, overall, age, positions, nationality_name")
         .or(`short_name.ilike.%${pattern}%,long_name.ilike.%${pattern}%`)
         .limit(300);
-      if (!candidates || candidates.length === 0) continue;
-
-      const hits = candidates.filter((candidate) => {
-        const byShort = findMatchingPlayerIndex([{ name: candidate.short_name }], {
-          name: player.name,
-        });
-        if (byShort === 0) return true;
-        if (!candidate.long_name) return false;
-        return (
-          findMatchingPlayerIndex([{ name: candidate.long_name }], { name: player.name }) === 0
-        );
-      });
-      if (hits.length === 0) continue;
 
       const snapshot = latest.get(player.id);
-      const ownPosition = normalizePosition(snapshot?.position ?? player.primary_position);
-      const ownOverall = snapshot?.overall ?? null;
-      const ownAge = snapshot?.age ?? null;
-      const ownNation = player.nationality ? playerKey(player.nationality) : null;
+      decisions.set(
+        player.id,
+        decideMatch(
+          {
+            name: player.name,
+            age: snapshot?.age ?? null,
+            position: snapshot?.position ?? player.primary_position,
+            overall: snapshot?.overall ?? null,
+            nationality: player.nationality,
+          },
+          candidates ?? [],
+          takenIds,
+          ageOffset,
+        ),
+      );
+    }
 
-      const scored = hits
-        .map((candidate) => {
-          let score = 0;
-          const positions = (candidate.positions ?? [])
-            .map((position) => normalizePosition(position))
-            .filter(Boolean) as string[];
-          if (ownPosition && positions.length > 0) {
-            if (positions[0] === ownPosition) score += 40;
-            else if (positions.includes(ownPosition)) score += 25;
-          }
-          if (ownNation && candidate.nationality_name) {
-            if (playerKey(candidate.nationality_name) === ownNation) score += 30;
-          }
-          if (ownAge != null && candidate.age != null) {
-            const diff = Math.abs(candidate.age - ownAge);
-            if (diff <= 2) score += 25 - diff * 5;
-            else if (diff <= 5) score += 5;
-            else score -= 15;
-          }
-          if (ownOverall != null && candidate.overall != null) {
-            const diff = Math.abs(candidate.overall - ownOverall);
-            // Karrieren udvikler spillere, så vi tillader en pæn afvigelse.
-            score += Math.max(-10, 20 - diff * 2);
-          }
-          return { candidate, score };
-        })
-        .sort((a, b) => b.score - a.score);
-
-      const best = scored[0];
-      const runnerUp = scored[1];
-      if (!best) continue;
-      if (runnerUp && best.score - runnerUp.score < 10) {
-        ambiguous += 1;
-        continue;
-      }
-
+    let matched = 0;
+    let review = 0;
+    for (const [playerId, decision] of resolveSharedMatches(decisions)) {
+      if (decision.status === "none") continue;
+      const update =
+        decision.status === "matched"
+          ? { fc_player_id: decision.id, fc_match_source: "auto" }
+          : { fc_match_source: "review" };
+      // Only touch players that are still unmatched.
       const { error: updateError } = await supabase
         .from("players")
-        .update({ fc_player_id: best.candidate.id, fc_match_source: "auto" })
-        .eq("id", player.id);
-      if (!updateError) matched += 1;
+        .update(update)
+        .eq("id", playerId)
+        .is("fc_player_id", null);
+      if (updateError) continue;
+      if (decision.status === "matched") matched += 1;
+      else review += 1;
     }
 
     return {
       checked: unmatched.length,
       matched,
-      ambiguous,
+      review,
       remaining: unmatched.length - matched,
     };
   });
-

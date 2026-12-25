@@ -12,6 +12,17 @@ function comparableName(name: string): string {
     .join(" ");
 }
 
+/** "J. Fletcher" and "Tyler Fletcher" share a surname but are different people. */
+function initialsConflict(leftKey: string, rightKey: string): boolean {
+  const left = leftKey.split(" ");
+  const right = rightKey.split(" ");
+  const leftFirst = left[0] ?? "";
+  const rightFirst = right[0] ?? "";
+  if (left.length < 2 || right.length < 2) return false;
+  if (leftFirst.length !== 1 && rightFirst.length !== 1) return false;
+  return leftFirst[0] !== rightFirst[0];
+}
+
 function namesMatch(left: string, right: string): boolean {
   const leftKey = playerKey(left);
   const rightKey = playerKey(right);
@@ -19,6 +30,7 @@ function namesMatch(left: string, right: string): boolean {
   if (leftKey === rightKey || leftKey.replaceAll(" ", "") === rightKey.replaceAll(" ", "")) {
     return true;
   }
+  if (initialsConflict(leftKey, rightKey)) return false;
 
   // FC kan vise samme navn både med fornavn og med initial, fx
   // "T. Alexander-Arnold" og "Trent Alexander-Arnold".

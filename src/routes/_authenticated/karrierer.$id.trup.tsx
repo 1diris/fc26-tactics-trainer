@@ -25,6 +25,7 @@ import {
 } from "@/lib/squad";
 import { POSITION_GROUPS, formatMoney, formatWage } from "@/lib/football";
 import { autoMatchSquad } from "@/lib/fc-match.functions";
+import { reviewFlags } from "@/lib/fc-auto-match";
 import { FcMatchDialog } from "@/components/fc-match-dialog";
 import { SellPlayerDialog } from "@/components/sell-player-dialog";
 import { PlayerAvatar } from "@/components/player-avatar";
@@ -136,7 +137,17 @@ function PositionPill({ position }: { position: string | null }) {
   );
 }
 
-function StatusBadge({ row }: { row: SquadRow }) {
+function StatusBadge({ row, review }: { row: SquadRow; review?: string | undefined }) {
+  if (review) {
+    return (
+      <span
+        title={review}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-orange-500/50 bg-orange-500/10 px-2 py-0.5 text-[11px] text-orange-300"
+      >
+        <TriangleAlert className="h-3 w-3" /> Needs review
+      </span>
+    );
+  }
   return row.fc ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
       <Check className="h-3 w-3" /> Matched
@@ -241,7 +252,10 @@ function SquadPage() {
       else
         toast.success(
           `${result.matched} of ${result.checked} players matched automatically.` +
-            (result.remaining > 0 ? ` ${result.remaining} need to be matched manually.` : ""),
+            (result.review > 0 ? ` ${result.review} need review.` : "") +
+            (result.remaining - result.review > 0
+              ? ` ${result.remaining - result.review} have no database player.`
+              : ""),
         );
     },
     onError: (error: Error) => toast.error(error.message),
@@ -263,6 +277,24 @@ function SquadPage() {
     [data, activeSeason?.id],
   );
 
+  // Existing links are only flagged here; nothing is changed without the user.
+  const reviews = useMemo(
+    () =>
+      reviewFlags(
+        all.map((row) => ({
+          id: row.player.id,
+          name: row.player.name,
+          age: row.current?.age ?? null,
+          position: row.position,
+          source: row.player.fc_match_source ?? null,
+          match: row.fc,
+        })),
+      ),
+    [all],
+  );
+  const [onlyReview, setOnlyReview] = useState(false);
+  const showOnlyReview = onlyReview && reviews.size > 0;
+
   const ageRangeInvalid =
     toNumber(ageMin) !== null && toNumber(ageMax) !== null && toNumber(ageMin)! > toNumber(ageMax)!;
   const ovrRangeInvalid =
@@ -277,6 +309,7 @@ function SquadPage() {
     const startYear = activeSeason ? seasonStartYear(activeSeason.label) : null;
     const filtered = all.filter((row) => {
       if (onlyExpiring && !isContractExpiring(row, startYear)) return false;
+      if (showOnlyReview && !reviews.has(row.player.id)) return false;
       const matchesSearch = row.player.name.toLowerCase().includes(search.trim().toLowerCase());
       const groupPositions = group === "alle" ? null : POSITION_GROUPS[group];
       const matchesGroup =
@@ -301,7 +334,7 @@ function SquadPage() {
       const result = left < right ? -1 : left > right ? 1 : 0;
       return asc ? result : -result;
     });
-  }, [all, search, group, ageMin, ageMax, ovrMin, ovrMax, sortKey, asc, onlyExpiring, activeSeason]);
+  }, [all, search, group, ageMin, ageMax, ovrMin, ovrMax, sortKey, asc, onlyExpiring, activeSeason, showOnlyReview, reviews]);
 
   const selected = useMemo(
     () => all.find((row) => row.player.id === selectedId) ?? null,
@@ -336,6 +369,7 @@ function SquadPage() {
         <PlayerDetailPanel
           careerId={id}
           row={selected}
+          review={reviews.get(selected.player.id)}
           seasonLabel={activeSeason?.label ?? null}
           onBack={() => setSelectedId(null)}
           onMatch={() => setMatchTarget(selected)}
@@ -528,6 +562,26 @@ function SquadPage() {
         )}
       </div>
 
+      {reviews.size > 0 && (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-orange-500/40 bg-orange-500/5 px-4 py-3 text-sm">
+          <span className="min-w-0">
+            <span className="font-medium text-orange-300">
+              {reviews.size} {reviews.size === 1 ? "player needs" : "players need"} review
+            </span>
+            <span className="block text-xs text-ov-muted">
+              Their database match is uncertain. Open a player to confirm or change it.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setOnlyReview(!showOnlyReview)}
+            className="inline-flex h-11 shrink-0 items-center rounded-[10px] border border-ov-control px-3 font-medium hover:bg-ov-line sm:h-9"
+          >
+            {showOnlyReview ? "Show all players" : "Show them"}
+          </button>
+        </div>
+      )}
+
       {onlyExpiring && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ov-border bg-ov-card px-4 py-3 text-sm">
           <span className="min-w-0 flex-1">
@@ -590,6 +644,14 @@ function SquadPage() {
                             <span className="rounded-md border border-ov-control px-1.5 py-0.5 text-[11px] text-ov-muted">
                               {row.position ?? "–"}
                             </span>
+                            {reviews.has(row.player.id) && (
+                              <span
+                                title={reviews.get(row.player.id)}
+                                className="whitespace-nowrap rounded-md border border-orange-500/50 bg-orange-500/10 px-1.5 py-0.5 text-[11px] text-orange-300"
+                              >
+                                Needs review
+                              </span>
+                            )}
                           </div>
                         </td>
                         {show("age") && <td className="px-5 py-3 text-right tabular-nums text-ov-muted">{row.current?.age ?? "–"}</td>}
@@ -660,6 +722,7 @@ const COLS_STORAGE_KEY = "cc-squad-hidden-cols";
 function PlayerDetailPanel({
   careerId,
   row,
+  review,
   seasonLabel,
   onBack,
   onMatch,
@@ -667,6 +730,7 @@ function PlayerDetailPanel({
 }: {
   careerId: string;
   row: SquadRow;
+  review?: string | undefined;
   seasonLabel: string | null;
   onBack: () => void;
   onMatch: () => void;
@@ -704,7 +768,7 @@ function PlayerDetailPanel({
             <h1 className="font-display text-2xl font-bold tracking-tight">{row.player.name}</h1>
             <div className="mt-1.5 flex items-center gap-1.5">
               <PositionPill position={row.position} />
-              <StatusBadge row={row} />
+              <StatusBadge row={row} review={review} />
             </div>
           </div>
           <RatingBadge value={currentOvr} large />
@@ -743,6 +807,7 @@ function PlayerDetailPanel({
           )}
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          {review && <span className="basis-full text-xs text-orange-300">Needs review: {review}</span>}
           {row.fc ? (
             <span className="text-xs text-muted-foreground">
               Matched with {row.fc.short_name} ({row.fc.overall}/{row.fc.potential})
