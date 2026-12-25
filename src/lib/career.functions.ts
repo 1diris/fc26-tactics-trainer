@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
-import { findMatchingPlayerIndex, resolveDrafts, squadForImport } from "@/lib/player-matching";
+import { mergeImportRows, resolveDrafts, squadForImport } from "@/lib/player-matching";
 import type { FcOriginal } from "@/lib/valuation";
 
 const playerInput = z.object({
@@ -24,6 +24,8 @@ const playerInput = z.object({
   match_player_id: z.string().uuid().nullable().optional(),
   /** The user marked this row as a new player. */
   as_new: z.boolean().optional(),
+  /** Screenshots the row was read from; rows from one screenshot are never merged. */
+  shots: z.array(z.string().max(300)).max(20).optional(),
 });
 
 export type PlayerInput = z.infer<typeof playerInput>;
@@ -378,18 +380,7 @@ export const savePlayers = createServerFn({ method: "POST" })
 
     // Collapse duplicates within the submitted batch so the same player is
     // never inserted twice; later rows patch earlier ones.
-    const deduped: (typeof data.players)[number][] = [];
-    for (const input of data.players) {
-      if (!input.name.trim()) continue;
-      const duplicateIndex = findMatchingPlayerIndex(deduped, input);
-      const previous = duplicateIndex >= 0 ? deduped[duplicateIndex] : undefined;
-      // Rows the user pointed at different players stay separate.
-      const sameTarget =
-        (previous?.match_player_id ?? null) === (input.match_player_id ?? null) &&
-        Boolean(previous?.as_new) === Boolean(input.as_new);
-      if (previous && sameTarget) deduped[duplicateIndex] = { ...previous, ...input };
-      else deduped.push(input);
-    }
+    const deduped = mergeImportRows([], data.players);
 
     // Every row is settled before anything is written. A row that could be
     // several squad players is never guessed: the user chooses in the list.

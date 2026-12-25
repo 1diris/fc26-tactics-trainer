@@ -85,6 +85,106 @@ function positionEvidence(player: MatchablePlayer, incoming: MatchablePlayer): b
   return own === "GK" || theirs === "GK" ? false : null;
 }
 
+/** A row read from a screenshot, before it is saved. */
+export type ImportRow = MatchablePlayer & {
+  overall?: number | null | undefined;
+  market_value?: number | null | undefined;
+  wage?: number | null | undefined;
+  contract_until?: string | null | undefined;
+  /** Screenshots this row was read from. */
+  shots?: string[] | undefined;
+  match_player_id?: string | null | undefined;
+  as_new?: boolean | undefined;
+};
+
+function isBareName(name: string): boolean {
+  return playerKey(name).split(" ").length === 1;
+}
+
+function sharesShot(left: ImportRow, right: ImportRow): boolean {
+  return Boolean(left.shots?.some((shot) => right.shots?.includes(shot)));
+}
+
+/** true = both known and equal, false = both known and different, null = cannot tell. */
+function sameWhenKnown<T>(left: T | null | undefined, right: T | null | undefined): boolean | null {
+  if (left == null || right == null || left === "" || right === "") return null;
+  return left === right;
+}
+
+/**
+ * Whether two rows that only share a surname can be one player. Surname and
+ * age are not enough (twins): position, OVR, value, wage and contract must
+ * agree wherever both rows have them, and at least one of them must be known
+ * on both sides.
+ */
+export function rowsConsistent(left: ImportRow, right: ImportRow): boolean {
+  const checks = [
+    sameWhenKnown(normalizePosition(left.position) || null, normalizePosition(right.position) || null),
+    sameWhenKnown(left.overall, right.overall),
+    sameWhenKnown(left.market_value, right.market_value),
+    sameWhenKnown(left.wage, right.wage),
+    sameWhenKnown(left.contract_until?.trim().toLowerCase(), right.contract_until?.trim().toLowerCase()),
+  ];
+  if (sameWhenKnown(left.age, right.age) === false || checks.includes(false)) return false;
+  return checks.includes(true);
+}
+
+/**
+ * Index of the earlier row in the same upload that `incoming` repeats, or -1.
+ * Rows from one screenshot are separate players unless the full name is
+ * identical. Rows that only share a surname are merged only when
+ * `rowsConsistent`, and never when several earlier rows fit.
+ */
+export function importRowTarget(rows: readonly ImportRow[], incoming: ImportRow): number {
+  if (incoming.as_new) return -1;
+  const bare = isBareName(incoming.name);
+  const strong: number[] = [];
+  const weak: number[] = [];
+  for (const [index, row] of rows.entries()) {
+    if (row.as_new) continue;
+    if (row.match_player_id && incoming.match_player_id && row.match_player_id !== incoming.match_player_id) continue;
+    const link = nameLink(row.name, incoming.name);
+    const shirt = sameShirtAndSurname(row, incoming);
+    if (!link && !shirt) continue;
+    if (link === "exact" && !bare) return index;
+    if (sharesShot(row, incoming)) continue;
+    if (link === "strong" || (shirt && link !== "exact")) strong.push(index);
+    else if (rowsConsistent(row, incoming)) weak.push(index);
+  }
+  const pool = strong.length > 0 ? strong : weak;
+  const only = pool[0];
+  return pool.length === 1 && only !== undefined ? only : -1;
+}
+
+/**
+ * Adds freshly read rows to the list for one upload. A repeated player fills
+ * in the earlier row; values that could not be read never clear known ones.
+ */
+export function mergeImportRows<T extends ImportRow>(current: readonly T[], incoming: readonly T[]): T[] {
+  const merged: T[] = [...current];
+  for (const row of incoming) {
+    if (!row.name.trim()) continue;
+    const at = importRowTarget(merged, row);
+    const previous = at >= 0 ? merged[at] : undefined;
+    if (!previous) {
+      merged.push(row);
+      continue;
+    }
+    const patch = Object.fromEntries(
+      Object.entries(row).filter(([, value]) => value !== null && value !== undefined),
+    ) as Partial<T>;
+    const shots = [...new Set([...(previous.shots ?? []), ...(row.shots ?? [])])];
+    merged[at] = {
+      ...previous,
+      ...patch,
+      // A bare surname never replaces a fuller name.
+      name: playerKey(row.name).split(" ").length < playerKey(previous.name).split(" ").length ? previous.name : row.name,
+      ...(shots.length > 0 ? { shots } : {}),
+    };
+  }
+  return merged;
+}
+
 export type ImportResolution =
   | { status: "match"; index: number }
   | { status: "new" }
@@ -245,9 +345,25 @@ export function resolveDrafts(squad: readonly ImportSquadPlayer[], drafts: reado
   for (const entry of first) {
     if (entry.status === "match") uses.set(entry.playerId, (uses.get(entry.playerId) ?? 0) + 1);
   }
-  return first.map((entry) => {
-    if (entry.status !== "match" || (uses.get(entry.playerId) ?? 0) < 2) return entry;
-    const name = squad.find((player) => player.id === entry.playerId)?.name ?? "the same player";
-    return { status: "choose", playerIds: [entry.playerId], reason: `Two rows point to ${name}.` };
+  // Rows that were kept apart but carry the same bare surname (twins, or one
+  // player read twice with different numbers) are the user's call.
+  const bareCounts = new Map<string, number>();
+  for (const draft of drafts) {
+    const key = playerKey(draft.name);
+    if (key && !key.includes(" ")) bareCounts.set(key, (bareCounts.get(key) ?? 0) + 1);
+  }
+  return first.map((entry, index) => {
+    if (entry.status === "match" && (uses.get(entry.playerId) ?? 0) >= 2) {
+      const name = squad.find((player) => player.id === entry.playerId)?.name ?? "the same player";
+      return { status: "choose", playerIds: [entry.playerId], reason: `Two rows point to ${name}.` };
+    }
+    const draft = drafts[index];
+    if (entry.status === "choose" || entry.chosen || !draft) return entry;
+    if ((bareCounts.get(playerKey(draft.name)) ?? 0) < 2) return entry;
+    return {
+      status: "choose",
+      playerIds: entry.status === "match" ? [entry.playerId] : [],
+      reason: "Another row has the same name. Choose the player, keep it as a new player, or remove the row.",
+    };
   });
 }

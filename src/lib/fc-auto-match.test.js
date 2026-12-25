@@ -169,3 +169,64 @@ describe("age across seasons", () => {
     expect(reviewFlags([row(0), ...[1, 2, 3].map((n) => ({ ...row(0), id: `t${n}`, name: "Jack Fletcher", age: 18, match: { ...jackDb, id: `fc-${n}` } }))]).has("p")).toBe(true);
   });
 });
+
+describe("bare surname with exactly one namesake at the career's club", () => {
+  const { resolveClub, originalSquadIds, repairMojibake, headStartSample } = require("./fc-auto-match");
+  const club = "Manchester United";
+  const mount = { id: "mount", short_name: "M. Mount", long_name: "Mason Tony Mount", age: 26, positions: ["CAM", "CM"], club_name: club };
+  const otherMount = { id: "mount2", short_name: "L. Mount", long_name: "Lewis Mount", age: 26, positions: ["CAM"], club_name: "Barnet" };
+  const row = { name: "Mount", age: 27, position: "CAM", originalSquad: true };
+  const decide = (player, candidates, taken = new Set()) => decideMatch(player, candidates, taken, undefined, club);
+
+  test("matches when age and position both fit", () => {
+    expect(decide(row, [mount, otherMount])).toEqual({ status: "matched", id: "mount" });
+  });
+  test("stays in review without the club, for a later signing, or at another club", () => {
+    expect(decideMatch(row, [mount]).status).toBe("review");
+    expect(decide({ ...row, originalSquad: false }, [mount]).status).toBe("review");
+    expect(decide(row, [otherMount]).status).toBe("review");
+  });
+  test("stays in review when age or position does not fit, or two namesakes are at the club", () => {
+    expect(decide({ ...row, age: 31 }, [mount]).status).toBe("review");
+    expect(decide({ ...row, age: null }, [mount]).status).toBe("review");
+    expect(decide({ ...row, position: "CB" }, [mount]).status).toBe("review");
+    expect(decide({ ...row, position: null }, [mount]).status).toBe("review");
+    expect(decide(row, [mount, { ...otherMount, club_name: club }]).status).toBe("review");
+    expect(decide(row, [mount], new Set(["mount"])).status).toBe("review");
+  });
+  test("twins with one namesake at the club both stay in review", () => {
+    const fletcher = { id: "f", short_name: "I. Fletcher", long_name: "Isaac Fletcher", age: 18, positions: ["CM"], club_name: club };
+    const twin = { name: "Fletcher", age: 18, position: "CM", originalSquad: true };
+    const decisions = new Map([["jack", decide(twin, [fletcher])], ["tyler", decide(twin, [fletcher])]]);
+    expect([...resolveSharedMatches(decisions).values()].map((entry) => entry.status)).toEqual(["review", "review"]);
+  });
+  test("the career's club is found under the database's name, or not at all", () => {
+    const clubs = ["Borussia Dortmund", "Manchester United", "Manchester City", "Real Betis Balompié", "Real Madrid", "Lech PoznaÅ„"];
+    expect(resolveClub("Dortmund", clubs)).toBe("Borussia Dortmund");
+    expect(resolveClub("manchester united", clubs)).toBe("Manchester United");
+    expect(resolveClub("Real Betis", clubs)).toBe("Real Betis Balompié");
+    expect(resolveClub("Lech Poznan", clubs)).toBe("Lech PoznaÅ„");
+    expect(resolveClub("Manchester", clubs)).toBeNull();
+    expect(resolveClub("Real", clubs)).toBeNull();
+    expect(resolveClub("", clubs)).toBeNull();
+  });
+  test("only players from the first import in the first season count as original", () => {
+    const players = [
+      { id: "a", created_at: "2026-11-25T08:04:19Z" },
+      { id: "b", created_at: "2026-11-25T08:30:00Z" },
+      { id: "c", created_at: "2026-11-27T10:00:00Z" },
+      { id: "d", created_at: "2026-11-25T08:04:20Z" },
+    ];
+    expect([...originalSquadIds(players, new Set(["a", "b", "c"]))]).toEqual(["a", "b"]);
+  });
+  test("garbled database names are read correctly, never as half a name", () => {
+    expect(repairMojibake("B. Å eÅ¡ko")).toBe("B. Šeško");
+    expect(repairMojibake("José Ibáñez")).toBe("José Ibáñez");
+    expect(nameFit("Benjamin Šeško", { short_name: "B. Å eÅ¡ko", long_name: "Benjamin Å eÅ¡ko" })).toBe("full");
+    expect(nameFit("Martínez", { short_name: "MartÃ­ VilÃ", long_name: null })).toBeNull();
+  });
+  test("the save's head start can be measured on club namesakes", () => {
+    expect(headStartSample(row, [mount, otherMount], club)).toBe(1);
+    expect(headStartSample({ ...row, originalSquad: false }, [mount], club)).toBeNull();
+  });
+});

@@ -82,3 +82,60 @@ describe("stored ages move forward with the seasons", () => {
     expect(squadForImport(players, snapshots, seasons, "s1")[0].age).toBe(21);
   });
 });
+
+describe("rows in one upload: twins and repeats", () => {
+  const { mergeImportRows, rowsConsistent } = require("./player-matching");
+  const jackRow = { name: "Fletcher", age: 18, position: "CM", overall: 62, market_value: 900000, wage: 3000, contract_until: "2028", shots: ["a"] };
+  const tylerRow = { name: "Fletcher", age: 18, position: "CM", overall: 64, market_value: 1200000, wage: 3000, contract_until: "2028", shots: ["a"] };
+
+  test("surname and age alone are not enough", () => {
+    expect(rowsConsistent({ name: "Fletcher", age: 18 }, { name: "Fletcher", age: 18 })).toBe(false);
+    expect(rowsConsistent(jackRow, tylerRow)).toBe(false);
+    expect(rowsConsistent(jackRow, { ...jackRow, shots: ["b"] })).toBe(true);
+    expect(rowsConsistent(jackRow, { name: "Fletcher", age: 18, position: "CM" })).toBe(true);
+    for (const change of [{ position: "ST" }, { overall: 63 }, { market_value: 1 }, { wage: 1 }, { contract_until: "2029" }, { age: 19 }]) {
+      expect(rowsConsistent(jackRow, { ...jackRow, ...change })).toBe(false);
+    }
+  });
+  test("separate rows in the same screenshot are never merged, even when identical", () => {
+    expect(mergeImportRows([], [jackRow, tylerRow])).toHaveLength(2);
+    expect(mergeImportRows([], [jackRow, { ...jackRow }])).toHaveLength(2);
+    expect(mergeImportRows([jackRow], [{ ...jackRow }])).toHaveLength(2);
+  });
+  test("a repeat in another screenshot is merged only when everything agrees", () => {
+    const repeat = { ...jackRow, shots: ["b"], potential: 80 };
+    const merged = mergeImportRows([jackRow], [repeat]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].shots).toEqual(["a", "b"]);
+    expect(merged[0].potential).toBe(80);
+    expect(mergeImportRows([jackRow], [{ ...tylerRow, shots: ["b"] }])).toHaveLength(2);
+  });
+  test("a repeat that fits both twins is not merged into the first one", () => {
+    const both = mergeImportRows([], [jackRow, tylerRow]);
+    expect(mergeImportRows(both, [{ name: "Fletcher", age: 18, position: "CM", shots: ["b"] }])).toHaveLength(3);
+  });
+  test("rows kept apart ask the user, with and without the twins in the squad", () => {
+    const rows = mergeImportRows([], [jackRow, { ...tylerRow, shots: ["b"] }]);
+    expect(resolveDrafts(squad, rows).map((entry) => entry.status)).toEqual(["choose", "choose"]);
+    expect(resolveDrafts([mainoo], rows).map((entry) => entry.status)).toEqual(["choose", "choose"]);
+    const decided = resolveDrafts([mainoo], rows.map((row) => ({ ...row, as_new: true })));
+    expect(decided.map((entry) => entry.status)).toEqual(["new", "new"]);
+    // Rows the user settled are not merged again when they are saved.
+    expect(mergeImportRows([], rows.map((row) => ({ ...row, as_new: true, shots: undefined })))).toHaveLength(2);
+    expect(
+      mergeImportRows([], [
+        { ...jackRow, shots: undefined, match_player_id: "jack" },
+        { ...jackRow, shots: undefined, match_player_id: "tyler" },
+      ]),
+    ).toHaveLength(2);
+  });
+  test("a full name is still merged, and a bare surname never replaces it", () => {
+    const full = { name: "Kobbie Mainoo", age: 21, position: "CM", overall: 80, shots: ["a"] };
+    expect(mergeImportRows([], [full, { ...full }])).toHaveLength(1);
+    const merged = mergeImportRows([full], [{ name: "Mainoo", age: 21, position: "CM", overall: 80, wage: 5000, shots: ["b"] }]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].name).toBe("Kobbie Mainoo");
+    expect(merged[0].wage).toBe(5000);
+    expect(mergeImportRows([full], [{ name: "Mainoo", age: 21, position: "CM", overall: 78, shots: ["b"] }])).toHaveLength(2);
+  });
+});

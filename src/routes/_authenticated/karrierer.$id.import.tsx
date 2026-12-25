@@ -12,7 +12,7 @@ import { savePlayers, type PlayerInput } from "@/lib/career.functions";
 import { autoMatchSquad } from "@/lib/fc-match.functions";
 import { sortedSeasons } from "@/lib/squad";
 import {
-  findMatchingPlayerIndex,
+  mergeImportRows,
   resolveDrafts,
   resolveImportPlayer,
   squadForImport,
@@ -212,26 +212,6 @@ function ImportPage() {
     }
   }, [drafts, importId, storageKey]);
 
-  const mergeDrafts = (current: Draft[], incoming: Draft[]) => {
-    const merged: Draft[] = [];
-    for (const player of [...current, ...incoming]) {
-      if (!player.name.trim()) continue;
-      const existing = findMatchingPlayerIndex(merged, player);
-      if (existing === -1) {
-        merged.push(player);
-      } else {
-        // Same player seen again — keep fields and only fill in the new data.
-        const previous = merged[existing];
-        if (!previous) continue;
-        const patch = Object.fromEntries(
-          Object.entries(player).filter(([, value]) => value !== null && value !== undefined),
-        ) as Partial<Draft>;
-        merged[existing] = { ...previous, ...patch };
-      }
-    }
-    return merged;
-  };
-
   const handleFiles = async (fileList: FileList | null) => {
     const files = Array.from(fileList ?? []);
     if (files.length === 0 || !activeSeason) return;
@@ -270,7 +250,12 @@ function ImportPage() {
             },
           });
           lastImportId = result.importId;
-          collected = mergeDrafts(collected, result.players);
+          // Rows are tagged with their screenshot: two rows from one screenshot
+          // are two players, and a repeat is only merged when the numbers agree.
+          collected = mergeImportRows<Draft>(
+            collected,
+            (result.players as Draft[]).map((player) => ({ ...player, shots: [path] })),
+          );
           setDrafts(collected);
         } catch (error) {
           failures += 1;
