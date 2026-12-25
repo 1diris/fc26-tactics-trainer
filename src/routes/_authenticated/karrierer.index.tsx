@@ -197,7 +197,7 @@ function CareersPage() {
                 <button
                   type="button"
                   aria-label={`Delete ${career.club}`}
-                  className="absolute right-4 top-4 rounded-md p-2 text-ov-muted opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                  className="absolute right-4 top-4 rounded-md p-2 text-ov-muted opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                   onClick={() => setDeleting({ id: career.id, club: career.club })}
                 >
                   <Trash2 className="h-4 w-4" />

@@ -505,7 +505,6 @@ function SquadPage() {
           <button
             type="button"
             aria-pressed={showOnlyReview}
-            title="Their database match is uncertain. Open a player to confirm or change it."
             onClick={() => setOnlyReview(!showOnlyReview)}
             className={slimRow}
           >
@@ -519,6 +518,12 @@ function SquadPage() {
             </span>
             <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
           </button>
+        )}
+
+        {showOnlyReview && (
+          <p className="pt-3 text-[13px] text-ov-muted">
+            Database match is uncertain. Open a player to confirm or change it.
+          </p>
         )}
 
         {onlyExpiring && (

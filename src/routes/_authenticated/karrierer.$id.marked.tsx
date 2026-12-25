@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import React, { useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Loader2, Plus, Search, SlidersHorizontal, UserPlus } from "lucide-react";
 import { BudgetDialog } from "@/components/budget-dialog";
+import { WishlistCompare } from "@/components/wishlist-compare";
 import { isContractExpiring, seasonStartYear } from "@/lib/squad";
 import { budgetFilter, excludeSquadPlayers } from "@/lib/transfer-suggestions";
 import { Input } from "@/components/ui/input";
@@ -441,6 +442,8 @@ function MarketPage() {
   const LABEL = "text-[13px] text-ov-muted";
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const wishlistPlayers = (targets.data ?? []).flatMap((target) => (target.fc_players ? [target.fc_players] : []));
   const activeFilters =
     positions.length +
     [minOverall, maxOverall, minPotential, maxPotential, minAge, maxAge, minValue, maxValue, minWage, maxWage].filter(
@@ -800,14 +803,20 @@ function MarketPage() {
         <p className="flex flex-wrap items-center gap-x-3 text-[15px]">
           <span>
             {targets.data?.length ?? 0} {(targets.data?.length ?? 0) === 1 ? "target" : "targets"} · Expected spend {formatMoney(targetSpend)}
-            {budget != null && <> of {formatMoney(budget)} budget · Remaining {formatMoney(budget - targetSpend)}</>}
+            {budget != null && <> of {formatMoney(budget)} budget · Remaining {budget - targetSpend < 0 ? "-" : ""}{formatMoney(Math.abs(budget - targetSpend))}</>}
           </span>
           {budget == null && (
             <button type="button" onClick={() => setBudgetOpen(true)} className={TEXT_BUTTON}>
               Set budget
             </button>
           )}
+          {wishlistPlayers.length >= 2 && (
+            <button type="button" onClick={() => setCompareOpen(true)} className={TEXT_BUTTON}>
+              Compare
+            </button>
+          )}
         </p>
+        <WishlistCompare players={wishlistPlayers} open={compareOpen} onOpenChange={setCompareOpen} />
         <ul aria-label="Wishlist" className="border-t border-ov-line">
           {(targets.data ?? []).map((target) => {
             const p = target.fc_players;
