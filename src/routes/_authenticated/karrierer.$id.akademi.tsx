@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { POSITIONS } from "@/lib/football";
+import { POSITIONS, displayPotential } from "@/lib/football";
 import { careerDataQuery } from "@/lib/career-queries";
 import { sortedSeasons } from "@/lib/squad";
 import {
@@ -80,7 +80,7 @@ const SORT_TEXT: Record<SortKey, string> = {
 };
 
 function potOf(row: YouthRow): number | null {
-  return row.potential_max ?? row.potential_min ?? null;
+  return displayPotential(row.overall, row.potential_max ?? row.potential_min);
 }
 
 function Growth({ value }: { value: number }) {
@@ -295,7 +295,7 @@ function AcademyPage() {
                       {row.potential_min != null &&
                       row.potential_max != null &&
                       row.potential_min !== row.potential_max
-                        ? `${row.potential_min}–${row.potential_max}`
+                        ? `${displayPotential(row.overall, row.potential_min)}–${displayPotential(row.overall, row.potential_max)}`
                         : (pot ?? "–")}
                     </td>
                     <td className="px-3 py-3">

@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { careerDataQuery, playerHistoryQuery } from "@/lib/career-queries";
 import { deletePlayer, updatePlayer } from "@/lib/career.functions";
 import { sortedSeasons } from "@/lib/squad";
-import { formatMoney, formatWage, positionGroup } from "@/lib/football";
+import { formatMoney, formatWage, positionGroup, displayPotential } from "@/lib/football";
 import { estimateCareerValue, originalPotential, type FcOriginal } from "@/lib/valuation";
 import { FcMatchDialog } from "@/components/fc-match-dialog";
 import { SellPlayerDialog } from "@/components/sell-player-dialog";
@@ -86,7 +86,7 @@ function PlayerPage() {
     ? ((data.fcPlayers.find((entry) => entry.id === player.fc_player_id) as FcOriginal | undefined) ??
       null)
     : null;
-  const potential = originalPotential(fc, current?.potential);
+  const potential = displayPotential(current?.overall, originalPotential(fc, current?.potential));
   const estimatedValue = estimateCareerValue({
     currentOverall: current?.overall,
     currentAge: current?.age,
@@ -253,7 +253,7 @@ function PlayerPage() {
                 <tbody>
                   {[
                     { label: "OVR", original: fc.overall ?? "–", now: current?.overall ?? "–" },
-                    { label: "POT", original: fc.potential ?? "–", now: potential ?? "–" },
+                    { label: "POT", original: displayPotential(fc.overall, fc.potential) ?? "–", now: potential ?? "–" },
                     { label: "Age", original: fc.age ?? "–", now: current?.age ?? "–" },
                     {
                       label: "Value",
@@ -393,7 +393,7 @@ function PlayerPage() {
                         {entry.snapshot?.overall ?? "–"}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
-                        {entry.snapshot?.potential ?? "–"}
+                        {displayPotential(entry.snapshot?.overall, entry.snapshot?.potential) ?? "–"}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {entry.snapshot?.age ?? "–"}

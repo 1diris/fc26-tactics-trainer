@@ -85,19 +85,19 @@ function CareersPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-ov-bg font-body text-ov-text">
       <AppHeader />
       <main className="mx-auto max-w-5xl px-5 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">My careers</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="font-tight text-3xl font-bold tracking-tight">My careers</h1>
+            <p className="mt-2 text-sm text-ov-muted">
               One career per save. Every season gets its own squad snapshot.
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button className="bg-ov-accent text-ov-bg hover:bg-ov-accent/90">
                 <Plus className="mr-2 h-4 w-4" /> New career
               </Button>
             </DialogTrigger>
@@ -162,9 +162,9 @@ function CareersPage() {
         </div>
 
         {careers.length === 0 ? (
-          <div className="mt-10 rounded-xl border border-dashed border-border bg-card/50 p-10 text-center">
-            <p className="font-display text-lg font-semibold">No careers yet</p>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+          <div className="mt-10 rounded-xl border border-dashed border-ov-border bg-ov-card p-10 text-center">
+            <p className="font-tight text-lg font-semibold">No careers yet</p>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-ov-muted">
               Create your first career, upload a screenshot of the squad screen, and get the whole team in
               automatically.
             </p>
@@ -174,20 +174,20 @@ function CareersPage() {
             {careers.map((career) => (
               <li
                 key={career.id}
-                className="group relative rounded-xl border border-border/60 bg-card p-5 shadow-sm transition-colors hover:border-primary/50"
+                className="group relative rounded-xl border border-ov-border bg-ov-card p-5 shadow-sm transition-colors hover:border-ov-accent/50"
               >
                 <Link
                   to="/karrierer/$id"
                   params={{ id: career.id }}
                   className="block focus-visible:outline-none"
                 >
-                  <p className="font-display text-lg font-semibold tracking-tight">
+                  <p className="font-tight text-lg font-semibold tracking-tight">
                     {career.club}
                   </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mt-1 text-sm text-ov-muted">
                     {career.name !== career.club ? career.name : (career.league ?? "Career")}
                   </p>
-                  <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                  <p className="mt-4 inline-flex items-center gap-2 text-xs text-ov-muted">
                     <Users className="h-3.5 w-3.5" aria-hidden />
                     {career.player_count} players
                   </p>
@@ -195,7 +195,7 @@ function CareersPage() {
                 <button
                   type="button"
                   aria-label={`Delete ${career.club}`}
-                  className="absolute right-4 top-4 rounded-md p-2 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                  className="absolute right-4 top-4 rounded-md p-2 text-ov-muted opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
                   onClick={() => {
                     if (window.confirm(`Delete the career "${career.club}" and all its data?`)) {
                       deleteMutation.mutate(career.id);

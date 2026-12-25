@@ -15,8 +15,8 @@ import {
   seasonStartYear,
   type SquadRow,
 } from "@/lib/squad";
-import { analyseSquadNeeds } from "@/lib/squad-needs";
-import { POSITION_GROUPS, formatMoney, normalizePosition } from "@/lib/football";
+import { analyseSquadNeeds, biggestSquadNeed, needDetail } from "@/lib/squad-needs";
+import { POSITION_GROUPS, formatMoney, normalizePosition, displayPotential } from "@/lib/football";
 import {
   AlertTriangle,
   ArrowRight,
@@ -113,7 +113,7 @@ function alertDetail(title: string, text: string): string {
   if (!name) return text;
   if (text === "No natural player") return `No natural ${name} in the squad`;
   if (text === "No natural backup") return `No backup for your ${name}`;
-  return `Only one natural ${name}`;
+  return text;
 }
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -255,7 +255,7 @@ function CareerOverview() {
 
   const highNeeds = needs.filter((need) => need.priority === "high");
   const mediumNeeds = needs.filter((need) => need.priority === "medium");
-  const topNeed = highNeeds[0] ?? mediumNeeds[0] ?? null;
+  const topNeed = biggestSquadNeed(allRows);
 
   const recommendation = (() => {
     if (!topNeed) {
@@ -282,19 +282,19 @@ function CareerOverview() {
   };
 
   const alerts: Alert[] = [];
-  for (const need of highNeeds.slice(0, 2)) {
+  for (const need of highNeeds.filter((need) => need.position !== topNeed?.position).slice(0, 2)) {
     alerts.push({
       tone: "danger",
       title: need.position,
-      text: need.naturalCount === 0 ? "No natural player" : "No natural backup",
+      text: needDetail(need),
       action: { label: `Find ${need.position}`, to: "/karrierer/$id/marked", search: { position: need.position } },
     });
   }
-  for (const need of mediumNeeds.slice(0, 2)) {
+  for (const need of mediumNeeds.filter((need) => need.position !== topNeed?.position).slice(0, 2)) {
     alerts.push({
       tone: "warn",
       title: need.position,
-      text: need.naturalCount === 1 ? "Only one natural player" : "Thin depth",
+      text: needDetail(need),
       action: { label: `Find ${need.position}`, to: "/karrierer/$id/marked", search: { position: need.position } },
     });
   }
@@ -326,7 +326,7 @@ function CareerOverview() {
   const alertIcon = { danger: ShieldAlert, warn: AlertTriangle, success: CheckCircle2 } as const;
 
   const talents = [...(youth.data ?? [])]
-    .sort((a, b) => (b.potential_max ?? b.overall ?? 0) - (a.potential_max ?? a.overall ?? 0))
+    .sort((a, b) => (displayPotential(b.overall, b.potential_max) ?? 0) - (displayPotential(a.overall, a.potential_max) ?? 0))
     .slice(0, 5);
 
   const recSplit = recommendation.indexOf(". ");
@@ -485,7 +485,7 @@ function CareerOverview() {
           <ul>
             {alerts.map((alert, index) => {
               const isDb = alert.title === "FC 26";
-              const title = isDb ? "FC 26 database" : `${alert.title} · ${alert.text}`;
+              const title = isDb ? "FC 26 database" : POSITION_NAMES[alert.title] ? `${alert.title} · Squad cover` : alert.title;
               const detail = isDb ? alert.text : alertDetail(alert.title, alert.text);
               return (
                 <li
@@ -559,7 +559,7 @@ function CareerOverview() {
                       <span className="shrink-0 font-tight text-[15px] font-semibold tabular-nums">
                         {p.overall ?? "–"}
                         <span className="text-ov-muted"> / </span>
-                        {p.potential ?? "–"}
+                        {displayPotential(p.overall, p.potential) ?? "–"}
                       </span>
                       <span className="w-16 shrink-0 text-right text-sm tabular-nums text-ov-muted">
                         {expected == null ? "" : formatMoney(expected)}
@@ -570,9 +570,12 @@ function CareerOverview() {
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ov-line px-6 py-4">
                 <p className={`text-sm ${overBudget ? "text-destructive" : "text-ov-muted"}`}>
-                  Expected spend {formatMoney(wishlistSpend)} of{" "}
-                  {wishlistBudget == null ? "–" : formatMoney(wishlistBudget)} budget
+                  Expected spend {formatMoney(wishlistSpend)}
+                  {wishlistBudget != null && <> of {formatMoney(wishlistBudget)} budget</>}
                 </p>
+                {wishlistBudget == null && (
+                  <Link to="/karrierer/$id/marked" params={{ id }} search={{ budget: "set" }} className={OUTLINE_BTN}>Set budget</Link>
+                )}
                 <Link
                   to="/karrierer/$id/marked"
                   params={{ id }}
@@ -658,7 +661,7 @@ function CareerOverview() {
                     <YouthAdvicePill action={youthAdvice(talent).action} />
                     <p className="stat-number text-base font-semibold">{talent.overall ?? "–"}</p>
                     <p className="font-stat text-[11px] text-primary">
-                      {talent.potential_min ?? "–"} – {talent.potential_max ?? "–"}
+                      {displayPotential(talent.overall, talent.potential_min) ?? "–"} – {displayPotential(talent.overall, talent.potential_max) ?? "–"}
                     </p>
                   </div>
                 </li>
@@ -671,7 +674,7 @@ function CareerOverview() {
           <Card>
             <SectionTitle
               action={
-                <GraduationCap className="hidden h-4 w-4 text-muted-foreground" aria-hidden />
+                expiring.length > 6 ? <Link to="/karrierer/$id/trup" params={{ id }} className="text-sm text-ov-muted hover:text-ov-text">See all ({expiring.length})</Link> : null
               }
             >
               Expiring Contracts

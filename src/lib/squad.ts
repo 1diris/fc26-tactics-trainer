@@ -1,4 +1,4 @@
-import { KEY_POSITIONS, normalizePosition } from "./football";
+import { KEY_POSITIONS, normalizePosition, displayPotential } from "./football";
 import { estimateCareerValue, originalPotential, type FcOriginal } from "./valuation";
 
 export type Season = { id: string; label: string; sort_order: number; notes: string | null };
@@ -86,7 +86,7 @@ export function buildSquad(
         ovrDelta,
         valueDelta,
         fc,
-        potential: originalPotential(fc, current?.potential),
+        potential: displayPotential(current?.overall, originalPotential(fc, current?.potential)),
         estimatedValue: estimateCareerValue({
           currentOverall: current?.overall,
           currentAge: current?.age,

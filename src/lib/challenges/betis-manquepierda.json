@@ -1,19 +1,19 @@
 {
   "id": "betis-manquepierda",
   "title": "Manquepierda",
-  "subtitle": "Verdiblanco-fodbold, også når det går dårligt",
+  "subtitle": "Verdiblanco football, even when times are tough",
   "game": "EA Sports FC 26",
   "club": "Real Betis",
   "league": "La Liga",
   "seasons": 5,
   "difficulty": "hard",
   "tags": [
-    "realistisk",
-    "akademi",
-    "salgsklub",
-    "spansk"
+    "realistic",
+    "academy",
+    "selling club",
+    "Spanish"
   ],
-  "description": "Fem sæsoner med Real Betis. Før klubben fra Europa League til Champions League, byg på egne talenter og vind et trofæ uden at blive en købeklub.",
+  "description": "Five seasons with Real Betis. Take the club from the Europa League to the Champions League, develop homegrown talent and win a trophy without becoming a big-spending club.",
   "startingPoint": {
     "ovr": 79,
     "transferBudget": "€16,4M",
@@ -22,24 +22,24 @@
   },
   "screens": {
     "league_table": {
-      "label": "Ligatabel",
-      "hint": "La Liga-tabellen efter sidste spillerunde. Hele tabellen skal være synlig."
+      "label": "League table",
+      "hint": "La Liga table after the final matchday. The entire table must be visible."
     },
     "trophy": {
-      "label": "Trofæskærm",
-      "hint": "Skærmen der viser vundet titel, eller klubbens trofæskab."
+      "label": "Trophy screen",
+      "hint": "The screen showing the title won, or the club trophy cabinet."
     },
     "squad": {
-      "label": "Truppen",
-      "hint": "Trupoversigt med alder, OVR og nationalitet. Upload op til 3 billeder, hvis du skal scrolle."
+      "label": "Squad",
+      "hint": "Squad overview with age, OVR and nationality. Upload up to 3 images if you need to scroll."
     },
     "squad_wages": {
-      "label": "Truppen sorteret efter løn",
-      "hint": "Sortér efter løn, højeste øverst."
+      "label": "Squad sorted by wages",
+      "hint": "Sort by wages, highest first."
     },
     "finances": {
-      "label": "Økonomi",
-      "hint": "Skærmen med transferbudget og lønbudget."
+      "label": "Finances",
+      "hint": "The screen showing the transfer budget and wage budget."
     }
   },
   "metrics": {
@@ -87,8 +87,8 @@
   "rules": [
     {
       "id": "r1",
-      "title": "Max €25M pr. køb",
-      "description": "Loftet gælder pr. spiller, ikke det samlede budget. Ophæves fra sæson 4.",
+      "title": "Max €25M per signing",
+      "description": "The cap applies per player, not to the total budget. Lifted from season 4.",
       "type": "hard",
       "verify": {
         "method": "manual"
@@ -96,8 +96,8 @@
     },
     {
       "id": "r2",
-      "title": "Maks 3 køb pr. vindue",
-      "description": "Gratis spillere og lejeaftaler tæller med. Første vindue tæller som opstart.",
+      "title": "Max 3 signings per window",
+      "description": "Free agents and loans count. The first window counts as setup.",
       "type": "hard",
       "verify": {
         "method": "manual"
@@ -105,8 +105,8 @@
     },
     {
       "id": "r3",
-      "title": "Ingen spiller over 84 OVR ved køb",
-      "description": "Ingen urealistiske stjernekøb.",
+      "title": "No signing above 84 OVR",
+      "description": "No unrealistic superstar signings.",
       "type": "hard",
       "verify": {
         "method": "manual"
@@ -114,8 +114,8 @@
     },
     {
       "id": "r4",
-      "title": "Lønloft €60K/uge",
-      "description": "Højeste løn i truppen må aldrig overstige dette.",
+      "title": "Wage cap €60K/week",
+      "description": "The highest squad wage must never exceed this.",
       "type": "hard",
       "verify": {
         "method": "auto",
@@ -126,8 +126,8 @@
     },
     {
       "id": "r5",
-      "title": "Min. 50 % spansktalende trup",
-      "description": "Spanien og Latinamerika er klubbens netværk.",
+      "title": "At least 50% Spanish-speaking squad",
+      "description": "Spain and Latin America are the club’s scouting network.",
       "type": "soft",
       "verify": {
         "method": "auto",
@@ -138,8 +138,8 @@
     },
     {
       "id": "r6",
-      "title": "4-2-3-1 som grundformation",
-      "description": "4-3-3 er tilladt i enkelte kampe, men ikke som standard.",
+      "title": "4-2-3-1 as the base formation",
+      "description": "4-3-3 is allowed for individual matches, but not as the default.",
       "type": "soft",
       "verify": {
         "method": "manual"
@@ -147,8 +147,8 @@
     },
     {
       "id": "r7",
-      "title": "Sælg til topklubber",
-      "description": "Bud over 150 % af værdien fra en storklub skal accepteres, hvis spilleren vil væk.",
+      "title": "Sell to top clubs",
+      "description": "Accept offers above 150% of value from a major club if the player wants to leave.",
       "type": "soft",
       "verify": {
         "method": "manual"
@@ -156,8 +156,8 @@
     },
     {
       "id": "r8",
-      "title": "1 akademispiller op pr. sæson",
-      "description": "Han skal have mindst 10 kampe i alle turneringer.",
+      "title": "Promote 1 academy player per season",
+      "description": "He must make at least 10 appearances across all competitions.",
       "type": "soft",
       "verify": {
         "method": "manual"
@@ -165,8 +165,8 @@
     },
     {
       "id": "r9",
-      "title": "Leje med købspligt tæller som køb",
-      "description": "Købssummen skal overholde €25M-loftet.",
+      "title": "Loans with an obligation to buy count as signings",
+      "description": "The fee must respect the €25M cap.",
       "type": "hard",
       "verify": {
         "method": "manual"
@@ -177,13 +177,13 @@
     {
       "season": 1,
       "label": "25/26",
-      "theme": "Byg holdet i Europa League og giv talenterne minutter.",
+      "theme": "Build the team in the Europa League and give young talents minutes.",
       "goals": [
         {
           "id": "s1g1",
-          "text": "Slut top 6 i La Liga",
+          "text": "Finish in the top 6 in La Liga",
           "points": 3,
-          "category": "liga",
+          "category": "league",
           "verify": {
             "method": "auto",
             "metric": "league_position",
@@ -193,25 +193,25 @@
         },
         {
           "id": "s1g2",
-          "text": "Gå videre fra Europa League-ligafasen",
+          "text": "Progress from the Europa League league phase",
           "points": 3,
-          "category": "europa",
+          "category": "Europe",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s1g3",
-          "text": "To U21-spillere spiller 20+ kampe hver",
+          "text": "Two U21 players make 20+ appearances each",
           "points": 2,
-          "category": "udvikling",
+          "category": "development",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s1g4",
-          "text": "Køb en HB som starter (maks €15M)",
+          "text": "Sign a starting RB (max €15M)",
           "points": 2,
           "category": "transfer",
           "verify": {
@@ -220,7 +220,7 @@
         },
         {
           "id": "s1g5",
-          "text": "Slå Sevilla i begge derbyer",
+          "text": "Beat Sevilla in both derbies",
           "points": 1,
           "category": "derby",
           "verify": {
@@ -229,9 +229,9 @@
         },
         {
           "id": "s1g6",
-          "text": "Transferbudget over €30M ved sæsonslut",
+          "text": "Transfer budget above €30M at season end",
           "points": 1,
-          "category": "økonomi",
+          "category": "finances",
           "verify": {
             "method": "auto",
             "metric": "transfer_budget",
@@ -244,13 +244,13 @@
     {
       "season": 2,
       "label": "26/27",
-      "theme": "Tag springet til Champions League og start generationsskiftet.",
+      "theme": "Step up to the Champions League and begin a generational transition.",
       "goals": [
         {
           "id": "s2g1",
-          "text": "Kvalificer dig til Champions League (top 4)",
+          "text": "Qualify for the Champions League (top 4)",
           "points": 3,
-          "category": "liga",
+          "category": "league",
           "verify": {
             "method": "auto",
             "metric": "league_position",
@@ -260,7 +260,7 @@
         },
         {
           "id": "s2g2",
-          "text": "Sælg en spiller over 32 år for €20M+",
+          "text": "Sell a player over 32 for €20M+",
           "points": 2,
           "category": "transfer",
           "verify": {
@@ -269,27 +269,27 @@
         },
         {
           "id": "s2g3",
-          "text": "To U23-midtstoppere er fast makkerpar",
+          "text": "Two U23 centre backs form the regular partnership",
           "points": 2,
-          "category": "udvikling",
+          "category": "development",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s2g4",
-          "text": "Nå Copa del Rey-semifinalen",
+          "text": "Reach the Copa del Rey semi-final",
           "points": 2,
-          "category": "pokal",
+          "category": "cup",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s2g5",
-          "text": "Gennemsnitsalder under 26 ved sæsonslut",
+          "text": "Average age below 26 at season end",
           "points": 2,
-          "category": "udvikling",
+          "category": "development",
           "verify": {
             "method": "auto",
             "metric": "average_age",
@@ -302,13 +302,13 @@
     {
       "season": 3,
       "label": "27/28",
-      "theme": "Det er nu dit hold, og der skal et trofæ på bordet.",
+      "theme": "This is now your team, and it is time for a trophy.",
       "goals": [
         {
           "id": "s3g1",
-          "text": "Vind Copa del Rey eller Europa League",
+          "text": "Win the Copa del Rey or Europa League",
           "points": 5,
-          "category": "trofæ",
+          "category": "trophy",
           "verify": {
             "method": "auto",
             "metric": "trophy_won",
@@ -321,9 +321,9 @@
         },
         {
           "id": "s3g2",
-          "text": "Slut top 4 i La Liga",
+          "text": "Finish in the top 4 in La Liga",
           "points": 3,
-          "category": "liga",
+          "category": "league",
           "verify": {
             "method": "auto",
             "metric": "league_position",
@@ -333,18 +333,18 @@
         },
         {
           "id": "s3g3",
-          "text": "En U23-angriber scorer 15+ ligamål",
+          "text": "An U23 forward scores 15+ league goals",
           "points": 2,
-          "category": "udvikling",
+          "category": "development",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s3g4",
-          "text": "En akademispiller når 75 OVR",
+          "text": "An academy player reaches 75 OVR",
           "points": 2,
-          "category": "akademi",
+          "category": "academy",
           "verify": {
             "method": "manual"
           }
@@ -354,11 +354,11 @@
     {
       "season": 4,
       "label": "28/29",
-      "theme": "Salgsklub på højt niveau. Sælg dyrt, køb klogt.",
+      "theme": "A selling club at the highest level. Sell high, buy wisely.",
       "goals": [
         {
           "id": "s4g1",
-          "text": "Sælg en egenudviklet spiller for €40M+",
+          "text": "Sell a homegrown player for €40M+",
           "points": 3,
           "category": "transfer",
           "verify": {
@@ -367,18 +367,18 @@
         },
         {
           "id": "s4g2",
-          "text": "Nå CL-kvartfinalen",
+          "text": "Reach the Champions League quarter-final",
           "points": 3,
-          "category": "europa",
+          "category": "Europe",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s4g3",
-          "text": "Holdets OVR er 82+",
+          "text": "Team OVR is 82+",
           "points": 2,
-          "category": "trup",
+          "category": "squad",
           "verify": {
             "method": "auto",
             "metric": "team_ovr",
@@ -388,9 +388,9 @@
         },
         {
           "id": "s4g4",
-          "text": "Samlet ugeløn under €1,2M",
+          "text": "Total weekly wages below €1.2M",
           "points": 2,
-          "category": "økonomi",
+          "category": "finances",
           "verify": {
             "method": "auto",
             "metric": "total_weekly_wages",
@@ -403,13 +403,13 @@
     {
       "season": 5,
       "label": "29/30",
-      "theme": "Det store mål. Betis har kun vundet ligaen én gang, i 1935.",
+      "theme": "The ultimate goal. Betis have won the league only once, in 1935.",
       "goals": [
         {
           "id": "s5g1",
-          "text": "Vind La Liga",
+          "text": "Win La Liga",
           "points": 10,
-          "category": "trofæ",
+          "category": "trophy",
           "verify": {
             "method": "auto",
             "metric": "league_position",
@@ -419,9 +419,9 @@
         },
         {
           "id": "s5g2",
-          "text": "Slut top 3 i La Liga",
+          "text": "Finish in the top 3 in La Liga",
           "points": 4,
-          "category": "liga",
+          "category": "league",
           "verify": {
             "method": "auto",
             "metric": "league_position",
@@ -431,18 +431,18 @@
         },
         {
           "id": "s5g3",
-          "text": "Startopstillingen har 5+ spillere under 25 år",
+          "text": "Starting XI has 5+ players under 25",
           "points": 3,
-          "category": "udvikling",
+          "category": "development",
           "verify": {
             "method": "manual"
           }
         },
         {
           "id": "s5g4",
-          "text": "Anføreren er en egen akademispiller",
+          "text": "The captain is a homegrown academy player",
           "points": 2,
-          "category": "akademi",
+          "category": "academy",
           "verify": {
             "method": "manual"
           }
@@ -453,20 +453,20 @@
   "penalties": [
     {
       "id": "p1",
-      "trigger": "Ingen europæisk kvalifikation",
-      "consequence": "Næste vindue: kun gratis spillere og lejeaftaler. Fra sæson 3 gælder det, hvis du ikke kvalificerer dig til Champions League.",
+      "trigger": "No European qualification",
+      "consequence": "Next window: only free agents and loans. From season 3, this applies if you fail to qualify for the Champions League.",
       "points": 0
     },
     {
       "id": "p2",
-      "trigger": "Tab til Sevilla to gange i træk",
-      "consequence": "Den dyreste spiller sættes på transferlisten.",
+      "trigger": "Lose to Sevilla twice in a row",
+      "consequence": "Transfer-list the most expensive player.",
       "points": 0
     },
     {
       "id": "p3",
-      "trigger": "Brud på en husregel",
-      "consequence": "Pointfradrag.",
+      "trigger": "Break a house rule",
+      "consequence": "Points deduction.",
       "points": -5
     }
   ],
@@ -474,7 +474,7 @@
     {
       "min": 0,
       "max": 15,
-      "title": "Fyret i oktober"
+      "title": "Sacked in October"
     },
     {
       "min": 16,
@@ -484,12 +484,12 @@
     {
       "min": 32,
       "max": 47,
-      "title": "Heliópolis-helt"
+      "title": "Heliópolis hero"
     },
     {
       "min": 48,
       "max": null,
-      "title": "Bedre end Pellegrini"
+      "title": "Better than Pellegrini"
     }
   ],
   "maxPoints": 64

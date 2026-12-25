@@ -116,7 +116,7 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
       priority = "high";
       reason =
         capable.length > 0
-          ? `No natural player — only ${capable.length} who can cover the position.`
+          ? `No natural player — ${capable.length} can cover the position.`
           : "No player in the squad can cover the position.";
     } else if (qualityGap != null && qualityGap <= -5) {
       priority = "high";
@@ -168,6 +168,16 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
       a.depth - b.depth ||
       (a.bestOverall ?? 0) - (b.bestOverall ?? 0),
   );
+}
+
+/** The same squad-wide recommendation on Overview and Tactics. */
+export function biggestSquadNeed(rows: SquadRow[]): PositionNeed | null {
+  return analyseSquadNeeds(rows).find((need) => need.priority !== "low") ?? null;
+}
+
+/** Truthful depth/quality text, without translating quality into a headcount. */
+export function needDetail(need: PositionNeed): string {
+  return `${need.naturalCount} natural ${need.position} player${need.naturalCount === 1 ? "" : "s"}. ${need.reason}`;
 }
 
 export const PRIORITY_META: Record<NeedPriority, { dot: string; label: string; tone: string }> = {

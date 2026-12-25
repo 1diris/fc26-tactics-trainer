@@ -26,7 +26,7 @@ export type LineupSuggestion = {
   reasons: string[];
 };
 
-const FIT_WEIGHT: Record<Fit, number> = { natural: 100_000, ok: 10_000, out: 0 };
+const FIT_WEIGHT: Record<Fit, number> = { natural: 1, ok: 0, out: -1_000_000 };
 
 /** Hungarian algorithm (JV variant) maximising total score of slot -> player. */
 function solveAssignment(cost: number[][], n: number, m: number): number[] {
@@ -85,17 +85,17 @@ function solveAssignment(cost: number[][], n: number, m: number): number[] {
 
 export function suggestLineup(formation: Formation, rows: SquadRow[]): LineupSuggestion {
   const slots = formation.slots;
-  const players = rows.filter((row) => row.player?.id);
+  const players = [...new Map(rows.filter((row) => row.player?.id && row.current).map((row) => [row.player.id, row])).values()];
 
   const score = (slotPosition: string, row: SquadRow) => {
     const fit = positionFit(slotPosition, row.position);
-    return FIT_WEIGHT[fit] + (row.current?.overall ?? 40);
+    return FIT_WEIGHT[fit] + (row.current?.overall ?? 0) * (slots.length + 1) + (fit === "out" ? 0 : 100_000);
   };
 
   let assignment: number[] = [];
   if (players.length > 0) {
     const n = slots.length;
-    const m = Math.max(players.length, n);
+    const m = players.length + n;
     const cost: number[][] = [];
     for (let i = 0; i < n; i++) {
       const rowCost: number[] = [];

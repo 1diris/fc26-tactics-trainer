@@ -35,14 +35,14 @@ import {
   type PositionNeed,
 } from "@/lib/squad-needs";
 import { positionFit } from "@/lib/formations";
-import { POSITIONS, formatMoney, formatWage, normalizePosition, ovrTone } from "@/lib/football";
+import { POSITIONS, formatMoney, formatWage, normalizePosition, ovrTone, displayPotential } from "@/lib/football";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/marked")({
   staticData: { sitemap: false },
-  validateSearch: (search: Record<string, unknown>): { position?: string } => {
+  validateSearch: (search: Record<string, unknown>): { position?: string; budget?: string } => {
     const raw = typeof search["position"] === "string" ? search["position"] : undefined;
     const position = raw ? (normalizePosition(raw) ?? undefined) : undefined;
-    return position ? { position } : {};
+    return { ...(position ? { position } : {}), ...(search["budget"] === "set" ? { budget: "set" } : {}) };
   },
   head: () => ({
     meta: [
@@ -158,7 +158,7 @@ function RangeField({
 
 function MarketPage() {
   const { id } = useParams({ from: "/_authenticated/karrierer/$id/marked" });
-  const { position: searchPosition } = Route.useSearch();
+  const { position: searchPosition, budget: budgetAction } = Route.useSearch();
   const { data: career } = useSuspenseQuery(careerDataQuery(id));
   const queryClient = useQueryClient();
   const updateCareerFn = useServerFn(updateCareerSettings);
@@ -459,7 +459,7 @@ function MarketPage() {
         <p className="mt-1 text-sm text-ov-muted">What your squad needs, and who could fill it</p>
       </div>
 
-      <Tabs defaultValue="search" className="space-y-5">
+      <Tabs defaultValue={budgetAction === "set" ? "suggestions" : "search"} className="space-y-5">
         <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl border border-ov-control bg-ov-card p-1 sm:w-fit sm:min-w-[420px]">
           <TabsTrigger value="search" className="min-h-10 rounded-lg text-sm">Search players</TabsTrigger>
           <TabsTrigger value="targets" className="min-h-10 rounded-lg text-sm">
@@ -864,7 +864,7 @@ function MarketPage() {
             Wishlist ({targets.data?.length ?? 0})
           </h2>
           <span className="text-xs text-ov-muted">
-            Expected spend {formatMoney(targetSpend)} of {budget == null ? "–" : formatMoney(budget)} budget
+            Expected spend {formatMoney(targetSpend)}{budget != null && <> of {formatMoney(budget)} budget</>}
           </span>
         </div>
         {(targets.data?.length ?? 0) === 0 ? (
@@ -892,7 +892,7 @@ function MarketPage() {
                     <div className="text-xs text-ov-muted">
                       {p.age ?? "–"} yrs · <span className="font-tight font-semibold text-ov-text">{p.overall ?? "–"}</span>
                       {" / "}
-                      <span className={(p.potential ?? 0) > (p.overall ?? 0) ? "text-ov-accent" : ""}>{p.potential ?? "–"}</span>
+                      <span className={(p.potential ?? 0) > (p.overall ?? 0) ? "text-ov-accent" : ""}>{displayPotential(p.overall, p.potential) ?? "–"}</span>
                     </div>
                   </div>
                   <label className="flex items-center gap-1.5 text-xs text-ov-muted">
@@ -1020,7 +1020,7 @@ function MarketPage() {
           </div>
           <p className="mt-1 flex-1 text-sm text-ov-muted">Wages {formatWage(wageTotal)}</p>
           <button type="button" onClick={() => void editBudget()} className={`mt-4 self-start ${OUTLINE}`}>
-            Edit budget
+            {budget == null ? "Set budget" : "Edit budget"}
           </button>
         </div>
       </div>
@@ -1073,7 +1073,7 @@ function MarketPage() {
                       <td
                         className={`px-3 py-3 font-tight font-semibold tabular-nums ${(player.potential ?? 0) > (player.overall ?? 0) ? "text-ov-accent" : "text-ov-muted"}`}
                       >
-                        {player.potential ?? "–"}
+                        {displayPotential(player.overall, player.potential) ?? "–"}
                       </td>
                       <td className="px-3 py-3 tabular-nums text-ov-muted">
                         {formatMoney(player.value_eur == null ? null : Number(player.value_eur))}
@@ -1257,7 +1257,7 @@ function PlayerRow({
         <td
           className={`hidden px-3 py-3 font-tight font-semibold tabular-nums sm:table-cell ${growthOf(player) > 0 ? "text-ov-accent" : "text-ov-muted"}`}
         >
-          {player.potential ?? "–"}
+          {displayPotential(player.overall, player.potential) ?? "–"}
         </td>
         <td className="hidden px-3 py-3 tabular-nums text-ov-muted md:table-cell">
           {formatMoney(player.value_eur == null ? null : Number(player.value_eur))}
@@ -1307,7 +1307,7 @@ function PlayerRow({
       {open && (
         <tr className="bg-ov-bg/40">
           <td colSpan={8} className="px-5 pb-4 pt-1 text-xs text-ov-muted">
-            <p className="mb-1">Age {player.age ?? "–"} · POT {player.potential ?? "–"} · vs. squad {delta == null ? "–" : delta > 0 ? `+${delta}` : delta}</p>
+            <p className="mb-1">Age {player.age ?? "–"} · POT {displayPotential(player.overall, player.potential) ?? "–"} · vs. squad {delta == null ? "–" : delta > 0 ? `+${delta}` : delta}</p>
             <p>
               {formatWage(player.wage_eur == null ? null : Number(player.wage_eur))} · Contract expiry{" "}
               {player.contract_until ?? "–"} ·{" "}

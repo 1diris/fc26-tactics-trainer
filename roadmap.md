@@ -21,3 +21,9 @@
 - [x] Sikkerhed: gennemgå screenshot-lagerets adgangsregler og verificér rettelser
 - [ ] Search Console: publish the homepage verification tag
 - [ ] Search Console: verify the published property and submit its sitemap
+
+## Requested consistency fixes
+- [x] Correct lineup selection/captions and add regression tests without changing saved data.
+- [x] Unify squad needs, truthful depth alerts and displayed potential across pages.
+- [x] Polish challenge English, navigation, budget/contract cards and My careers styling.
+- [x] Verify desktop/mobile and saved/unsaved lineups; report each cause and fix.

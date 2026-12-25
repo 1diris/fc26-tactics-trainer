@@ -50,6 +50,7 @@ import {
 } from "@/lib/roles";
 import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
 import { lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
+import { biggestSquadNeed } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/taktik")({
@@ -101,7 +102,16 @@ function TacticsPage() {
 
   useEffect(() => {
     const tactic = tacticQuery.data;
-    if (!tactic) return;
+    if (tacticQuery.isPending) return;
+    setSuggestion(null);
+    if (!tactic) {
+      setFormation("4-3-3");
+      setLineup({});
+      setRoles({});
+      setSettings(defaultSettings());
+      setNotes("");
+      return;
+    }
     const stored = (tactic.settings as (TacticSettings & { roles?: unknown }) | null) ?? {};
     const { roles: storedRoles, ...rest } = stored as Record<string, unknown>;
     setFormation(tactic.formation);
@@ -114,7 +124,7 @@ function TacticsPage() {
       ),
     );
     setNotes(tactic.notes ?? "");
-  }, [tacticQuery.data]);
+  }, [tacticQuery.data, tacticQuery.isPending]);
 
   const rows = useMemo(
     () => buildSquad(data.seasons, data.players, data.snapshots, seasonId, data.fcPlayers),
@@ -434,6 +444,8 @@ function TacticsPage() {
     [...depthRows].filter((d) => d.row).sort((a, b) => (a.ovr ?? 0) - (b.ovr ?? 0) || a.backups - b.backups)[0] ??
     null;
   const recLine = recTarget ? lineName(recTarget.slot.position) : null;
+  const squadNeed = biggestSquadNeed(rows);
+  const lineupSubtitle = suggestion ? "Suggested lineup — highest OVR eligible players" : tacticQuery.data && JSON.stringify(lineup) === JSON.stringify(tacticQuery.data.lineup) ? "Your saved lineup" : filled > 0 ? "Your current lineup" : "Choose players or use Suggest lineup";
   const pitchNodes = nodes.map((n) => ({
     ...n,
     tone: !n.playerId
@@ -460,7 +472,7 @@ function TacticsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">Tactics</h1>
-          <p className="mt-1 text-sm text-ov-muted">Best XI picked by OVR from your squad</p>
+          <p className="mt-1 text-sm text-ov-muted">{lineupSubtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm text-ov-muted">Formation</span>
@@ -564,15 +576,21 @@ function TacticsPage() {
             </div>
           </section>
 
+          {squadNeed && (
+            <section className={CARD}>
+              <h2 className="font-tight text-lg font-semibold">{squadNeed.position} is your biggest need</h2>
+              <p className="mt-1.5 text-sm text-ov-muted">{squadNeed.reason}</p>
+            </section>
+          )}
           {recTarget && recLine && (
             <section className={CARD}>
               <p className="font-tight text-lg font-semibold tracking-[-0.03em]">
-                {recLine.plural} are your weak spot
+                Weakest position in this lineup: {recTarget.slot.position}
               </p>
               <p className="mt-1.5 text-sm text-ov-muted">
                 {recTarget.backups === 0
                   ? `No backup for ${recTarget.slot.position} on the bench — an injury leaves a hole in the XI.`
-                  : `${recTarget.row?.player.name} at ${recTarget.slot.position} (${recTarget.ovr ?? "–"} OVR) is among the weakest in your XI with only ${recTarget.backups} backup${recTarget.backups === 1 ? "" : "s"}.`}
+                  : `${recTarget.row?.player.name} at ${recTarget.slot.position} (${recTarget.ovr ?? "–"} OVR) is among the weakest in your XI, with ${recTarget.backups} backup${recTarget.backups === 1 ? "" : "s"}.`}
               </p>
               <Link
                 to="/karrierer/$id/marked"

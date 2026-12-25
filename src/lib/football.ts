@@ -92,6 +92,12 @@ export function positionGroup(position: string | null | undefined): string {
   return "Unknown";
 }
 
+/** Presentation-only potential floor; never changes imported or stored ratings. */
+export function displayPotential(overall: number | null | undefined, potential: number | null | undefined): number | null {
+  if (overall == null) return potential ?? null;
+  return Math.max(overall, potential ?? overall);
+}
+
 export function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return "–";
   if (value >= 1_000_000) {
