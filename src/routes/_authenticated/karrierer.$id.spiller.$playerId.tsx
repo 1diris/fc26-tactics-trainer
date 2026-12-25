@@ -12,6 +12,7 @@ import { sortedSeasons } from "@/lib/squad";
 import { formatMoney, formatWage, positionGroup, displayPotential } from "@/lib/football";
 import { estimateCareerValue, originalPotential, type FcOriginal } from "@/lib/valuation";
 import { FcMatchDialog } from "@/components/fc-match-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SellPlayerDialog } from "@/components/sell-player-dialog";
 import { PositionSelect } from "@/components/position-select";
 
@@ -53,6 +54,7 @@ function PlayerPage() {
   const [editing, setEditing] = useState(false);
   const [matching, setMatching] = useState(false);
   const [selling, setSelling] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
 
   const player = data.players.find((entry) => entry.id === playerId);
@@ -203,9 +205,8 @@ function PlayerPage() {
           <Button
             variant="ghost"
             className="text-destructive hover:text-destructive"
-            onClick={() => {
-              if (window.confirm(`Delete ${player.name} and all history?`)) deleteMutation.mutate();
-            }}
+            aria-label={`Delete ${player.name}`}
+            onClick={() => setConfirmingDelete(true)}
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -416,6 +417,17 @@ function PlayerPage() {
         )}
       </section>
 
+      <ConfirmDialog
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title="Delete player"
+        description={`Delete ${player.name} and all history?`}
+        confirmLabel="Delete"
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          deleteMutation.mutate();
+        }}
+      />
       <SellPlayerDialog
         careerId={id}
         playerId={selling ? player.id : null}

@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { AppHeader } from "@/components/app-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { careersQuery } from "@/lib/career-queries";
 import { createCareer, deleteCareer } from "@/lib/career.functions";
 import { Plus, Trash2, Users } from "lucide-react";
@@ -45,6 +46,7 @@ function CareersPage() {
   const remove = useServerFn(deleteCareer);
 
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; club: string } | null>(null);
   const [name, setName] = useState("");
   const [club, setClub] = useState("");
   const [league, setLeague] = useState("");
@@ -196,11 +198,7 @@ function CareersPage() {
                   type="button"
                   aria-label={`Delete ${career.club}`}
                   className="absolute right-4 top-4 rounded-md p-2 text-ov-muted opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                  onClick={() => {
-                    if (window.confirm(`Delete the career "${career.club}" and all its data?`)) {
-                      deleteMutation.mutate(career.id);
-                    }
-                  }}
+                  onClick={() => setDeleting({ id: career.id, club: career.club })}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -209,6 +207,19 @@ function CareersPage() {
           </ul>
         )}
       </main>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeleting(null);
+        }}
+        title="Delete career"
+        description={`Delete the career "${deleting?.club ?? ""}" and all its data?`}
+        confirmLabel="Delete"
+        onConfirm={() => {
+          if (deleting) deleteMutation.mutate(deleting.id);
+          setDeleting(null);
+        }}
+      />
     </div>
   );
 }

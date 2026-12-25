@@ -148,3 +148,15 @@ describe("transfer search order", () => {
     for (const keys of Object.values(MARKET_SORT_KEYS)) expect(keys.at(-1).column).toBe("external_id");
   });
 });
+
+describe("quick picks and the Sort choice", () => {
+  const { sortApplies } = require("./market-sort");
+  test("the chosen sort applies to a plain search and to filter-only quick picks", () => {
+    expect(sortApplies(null)).toBe(true);
+    expect(sortApplies("expiring")).toBe(true);
+    expect(sortApplies("free_agents")).toBe(true);
+  });
+  test("value-ranked quick picks say so instead of claiming the chosen sort", () => {
+    for (const preset of ["wonderkids", "gems", "bargains"]) expect(sortApplies(preset)).toBe(false);
+  });
+});

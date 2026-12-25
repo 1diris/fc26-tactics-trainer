@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { nameFit } from "@/lib/fc-auto-match";
 import { normalizePosition } from "@/lib/football";
-import { MARKET_SORT_KEYS } from "@/lib/market-sort";
+import { MARKET_SORT_KEYS, RANKED_PRESETS } from "@/lib/market-sort";
 
 const FC_PLAYER_COLUMNS =
   "id, external_id, short_name, long_name, positions, overall, potential, value_eur, wage_eur, release_clause_eur, age, height_cm, weight_kg, club_name, league_name, league_level, nationality_name, preferred_foot, weak_foot, skill_moves, contract_until, pace, shooting, passing, dribbling, defending, physic, face_url";
@@ -38,7 +38,6 @@ export type MarketPreset = NonNullable<NonNullable<MarketSearchInput["preset"]>>
 
 const PAGE_SIZE = 50;
 /** Presets rank on a derived score, so we score a candidate pool server-side. */
-const RANKED_PRESETS = new Set<string>(["wonderkids", "gems", "bargains"]);
 const CANDIDATE_LIMIT = 400;
 
 type Row = {

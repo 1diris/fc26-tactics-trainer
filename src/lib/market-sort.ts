@@ -77,3 +77,12 @@ export function marketPage<T extends SortablePlayer>(
 ): T[] {
   return sortMarketPlayers(players, sort).slice(page * pageSize, (page + 1) * pageSize);
 }
+
+/** Quick picks that rank on value for money and therefore ignore the Sort choice. */
+export const RANKED_PRESETS: ReadonlySet<string> = new Set(["wonderkids", "gems", "bargains"]);
+export const RANKED_SORT_LABEL = "Best value";
+
+/** True when the list follows the chosen sort rather than a quick pick's ranking. */
+export function sortApplies(preset: string | null | undefined): boolean {
+  return preset == null || !RANKED_PRESETS.has(preset);
+}

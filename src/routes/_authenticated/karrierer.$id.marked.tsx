@@ -39,7 +39,7 @@ import {
   squadAge,
   type PositionNeed,
 } from "@/lib/squad-needs";
-import { sortMarketPlayers } from "@/lib/market-sort";
+import { RANKED_SORT_LABEL, sortApplies, sortMarketPlayers } from "@/lib/market-sort";
 import { positionFit } from "@/lib/formations";
 import { POSITIONS, formatMoney, formatWage, normalizePosition, ovrTone, displayPotential } from "@/lib/football";
 
@@ -364,7 +364,7 @@ function MarketPage() {
     const found = results.data?.players ?? [];
     const rows = submittedTerm ? found : excludeSquadPlayers(found, squadIdentities, seasons.length);
     // Quick picks keep their own ranking; everything else follows the chosen sort exactly.
-    return preset ? rows : sortMarketPlayers(rows, sort);
+    return sortApplies(preset) ? sortMarketPlayers(rows, sort) : rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results.data, sort, preset, submittedTerm, squadIdentities]);
 
@@ -503,13 +503,18 @@ function MarketPage() {
           </div>
           <Select
             value={sort}
+            disabled={!sortApplies(preset)}
             onValueChange={(value) => {
               resetPage();
               setSort(value as NonNullable<MarketSearchInput["sort"]>);
             }}
           >
-            <SelectTrigger aria-label="Sort" className="h-11 w-40 rounded-[10px] border-ov-control bg-transparent sm:h-9 sm:w-44">
-              <SelectValue />
+            <SelectTrigger
+              aria-label="Sort"
+              {...(sortApplies(preset) ? {} : { title: "This quick pick ranks by value for money" })}
+              className="h-11 w-40 rounded-[10px] border-ov-control bg-transparent sm:h-9 sm:w-44"
+            >
+              <SelectValue>{sortApplies(preset) ? SORT_LABELS[sort] : RANKED_SORT_LABEL}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {Object.entries(SORT_LABELS).map(([value, label]) => (
