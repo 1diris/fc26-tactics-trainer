@@ -48,7 +48,13 @@ const NAV_ITEMS = [
 
 function CareerLayout() {
   const { id } = useParams({ from: "/_authenticated/karrierer/$id" });
-  const isOverview = useRouterState({ select: (state) => state.location.pathname.replace(/\/$/, "") === `/karrierer/${id}` });
+  // Presentation only: the pages already in the approved layout use the narrow column.
+  const narrow = useRouterState({
+    select: (state) => {
+      const rest = state.location.pathname.replace(/\/$/, "").slice(`/karrierer/${id}`.length);
+      return rest === "" || rest === "/trup" || rest === "/taktik" || rest === "/marked";
+    },
+  });
   const { data } = useSuspenseQuery(careerDataQuery(id));
   const queryClient = useQueryClient();
   const changeSeason = useServerFn(setCurrentSeason);
@@ -62,30 +68,27 @@ function CareerLayout() {
   });
 
   return (
-    <div className={`min-h-screen bg-ov-bg${isOverview ? " minimal-overview-shell" : ""}`}>
+    <div className={`minimal-overview-shell min-h-screen bg-ov-bg${narrow ? " minimal-narrow" : ""}`}>
       <AppHeader />
       <div className="border-b border-ov-line bg-ov-bg font-body">
         <div className="mx-auto max-w-[1200px] px-5 pt-6 pb-6 sm:pb-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-xs text-ov-muted">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ov-accent" />
-                {data.career.league ?? "Career"}
-              </p>
+              <p className="text-[13px] text-ov-muted">{data.career.league ?? "Career"}</p>
               <h1 className="mt-1 truncate font-tight text-3xl font-bold tracking-[-0.03em] text-ov-text sm:text-[40px] sm:leading-[1.1]">
                 {data.career.club}
               </h1>
             </div>
             {seasons.length > 0 && (
               <div className="w-[140px] sm:w-[160px]">
-                <p className="mb-1.5 text-xs text-ov-muted">Season</p>
+                <p className="mb-1.5 text-[13px] text-ov-muted">Season</p>
                 <Select
                   value={activeSeasonId}
                   onValueChange={(value) => seasonMutation.mutate(value)}
                 >
                   <SelectTrigger
                     aria-label="Active season"
-                    className="h-11 rounded-[10px] border-ov-control bg-ov-card font-medium text-ov-text"
+                    className="h-11 rounded-xl border-ov-line bg-ov-card text-[15px] text-ov-text"
                   >
                     <SelectValue placeholder="Season" />
                   </SelectTrigger>
@@ -123,7 +126,7 @@ function CareerLayout() {
 
       <nav
         aria-label="Career bottom navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-white/[0.06] bg-dash-bg/90 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md sm:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-ov-line bg-ov-bg pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:hidden"
         style={{ minHeight: "calc(3.5rem + env(safe-area-inset-bottom))" }}
       >
         {NAV_ITEMS.map((item) => (
@@ -132,9 +135,9 @@ function CareerLayout() {
             to={item.to}
             params={{ id }}
             activeOptions={{ exact: item.exact }}
-            className="flex min-h-11 flex-col items-center justify-center gap-1 py-2 text-muted-foreground transition-colors data-[status=active]:text-primary"
+            className="flex min-h-11 flex-col items-center justify-center gap-1 py-2 text-ov-muted transition-colors duration-200 data-[status=active]:text-ov-accent"
           >
-            <item.Icon className="h-5 w-5" />
+            <item.Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
             <span className="text-[10px] font-medium">{item.label}</span>
           </Link>
         ))}

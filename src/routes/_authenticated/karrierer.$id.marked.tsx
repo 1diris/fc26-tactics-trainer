@@ -2,12 +2,11 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import React, { useMemo, useState } from "react";
-import { Star, StarOff, Search, Loader2, UserPlus } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Loader2, Plus, Search, SlidersHorizontal, UserPlus } from "lucide-react";
 import { BudgetDialog } from "@/components/budget-dialog";
 import { isContractExpiring, seasonStartYear } from "@/lib/squad";
 import { budgetFilter, excludeSquadPlayers } from "@/lib/transfer-suggestions";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -135,28 +134,30 @@ function RangeField({
   const clean = (value: string) => value.replace(/\D/g, "").slice(0, digits);
   return (
     <div className="space-y-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-[13px] text-ov-muted">{label}</span>
       <div className="flex items-center gap-2">
         <Input
           inputMode="numeric"
           value={min}
           onChange={(event) => onMin(clean(event.target.value))}
           placeholder={minPlaceholder ?? "Min."}
+          className="h-11 rounded-xl border-ov-line bg-ov-card text-[15px] shadow-none"
           aria-label={`${label} minimum`}
           aria-invalid={invalid}
         />
-        <span className="text-xs text-muted-foreground">–</span>
+        <span className="text-[13px] text-ov-muted">–</span>
         <Input
           inputMode="numeric"
           value={max}
           onChange={(event) => onMax(clean(event.target.value))}
           placeholder={maxPlaceholder ?? "Max."}
+          className="h-11 rounded-xl border-ov-line bg-ov-card text-[15px] shadow-none"
           aria-label={`${label} maximum`}
           aria-invalid={invalid}
         />
       </div>
       {invalid && (
-        <p className="text-xs text-destructive">Minimum must not be greater than maximum.</p>
+        <p className="text-[13px] text-ov-warn">Minimum must not be greater than maximum.</p>
       )}
     </div>
   );
@@ -428,9 +429,16 @@ function MarketPage() {
     .sort((a, b) => (b.current?.overall ?? 0) - (a.current?.overall ?? 0));
   const wageTotal = squad.reduce((sum, row) => sum + Number(row.current?.wage ?? 0), 0);
   const OUTLINE =
-    "inline-flex h-11 items-center justify-center sm:h-9 rounded-[10px] border border-ov-control px-3 text-sm font-medium text-ov-text hover:bg-ov-line disabled:opacity-50";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-50";
   const PRIMARY =
-    "inline-flex h-11 items-center justify-center sm:h-9 rounded-[10px] bg-ov-accent px-3 text-sm font-semibold text-black hover:opacity-90";
+    "inline-flex min-h-11 items-center justify-center rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg transition-opacity duration-200 hover:opacity-90";
+  const TEXT_BUTTON =
+    "inline-flex min-h-11 items-center text-[15px] text-ov-muted underline-offset-4 transition-colors duration-200 hover:text-ov-text hover:underline";
+  const SLIM_ROW =
+    "overview-row flex min-h-14 w-full items-center justify-between gap-4 border-b border-ov-line py-3 text-left text-[15px]";
+  const TAB =
+    "relative min-h-11 rounded-none border-0 bg-transparent px-0 text-[15px] font-normal text-ov-muted shadow-none transition-colors duration-200 hover:text-ov-text data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ov-text data-[state=active]:shadow-none after:absolute after:inset-x-0 after:bottom-0 after:hidden after:h-0.5 after:rounded-t-full after:bg-ov-accent data-[state=active]:after:block";
+  const LABEL = "text-[13px] text-ov-muted";
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters =
@@ -439,7 +447,8 @@ function MarketPage() {
       (v) => v !== "",
     ).length +
     (league !== "all" ? 1 : 0) +
-    (foot !== "all" ? 1 : 0);
+    (foot !== "all" ? 1 : 0) +
+    (preset ? 1 : 0);
 
   function resetAll() {
     resetPage();
@@ -463,143 +472,258 @@ function MarketPage() {
   }
 
   const [budgetOpen, setBudgetOpen] = useState(budgetAction === "set");
+  const rowActions = (player: MarketPlayer) => ({
+    delta: upgradeDelta(player),
+    isTarget: targetIds.has(player.id),
+    pending: toggleTarget.isPending,
+    onToggle: () => toggleTarget.mutate(player),
+    onSign: () => setSigning(player),
+  });
 
   return (
-    <div className="space-y-6 text-ov-text">
+    <div className="space-y-10 text-ov-text">
       <BudgetDialog careerId={id} budget={budget} open={budgetOpen} onOpenChange={setBudgetOpen} />
-      <div>
-        <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">
-          Transfers
-        </h1>
-        <p className="mt-1 text-sm text-ov-muted">What your squad needs, and who could fill it</p>
-      </div>
+      <section aria-labelledby="transfers-heading">
+        <h2 id="transfers-heading" className={LABEL}>Transfers</h2>
+        {/* Budget on one line. */}
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px]">
+          <span>
+            {budget == null ? "No transfer budget set" : `Budget ${formatMoney(budget)}`}
+            <span className="text-ov-muted"> · Wages {formatWage(wageTotal)}</span>
+          </span>
+          <button type="button" onClick={() => setBudgetOpen(true)} className={TEXT_BUTTON} aria-label={budget == null ? "Set budget" : "Edit budget"}>
+            {budget == null ? "Set budget" : "Edit"}
+          </button>
+        </p>
+      </section>
 
-      <Tabs defaultValue={budgetAction === "set" ? "suggestions" : "search"} className="space-y-5">
-        <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl border border-ov-control bg-ov-card p-1 sm:w-fit sm:min-w-[420px]">
-          <TabsTrigger value="search" className="min-h-10 rounded-lg text-sm">Search players</TabsTrigger>
-          <TabsTrigger value="targets" className="min-h-10 rounded-lg text-sm">
+      <Tabs defaultValue={budgetAction === "set" ? "suggestions" : "search"} className="space-y-8">
+        <TabsList className="flex h-auto w-full justify-start gap-7 rounded-none border-b border-ov-line bg-transparent p-0">
+          <TabsTrigger value="search" className={TAB}>Search</TabsTrigger>
+          <TabsTrigger value="targets" className={TAB}>
             Wishlist ({targets.data?.length ?? 0})
           </TabsTrigger>
-          <TabsTrigger value="suggestions" className="min-h-10 rounded-lg text-sm">Suggestions</TabsTrigger>
+          <TabsTrigger value="suggestions" className={TAB}>Suggestions</TabsTrigger>
         </TabsList>
-      <TabsContent value="search" className="space-y-4">
+
+      <TabsContent value="search" className="mt-0 space-y-2">
         <form
-          className="flex flex-wrap gap-2"
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
           onSubmit={(event) => {
             event.preventDefault();
             resetPage();
             setSubmittedTerm(term.trim());
           }}
         >
-          <div className="relative w-full min-w-0 sm:w-auto sm:flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ov-muted" />
+          <div className="relative col-span-2 min-w-0 sm:col-span-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ov-muted" strokeWidth={1.75} aria-hidden />
             <Input
               value={term}
               onChange={(event) => setTerm(event.target.value)}
               placeholder="Search by name or club"
-              className="h-9 rounded-[10px] border-ov-control bg-transparent pl-9"
+              className="h-11 rounded-xl border-ov-line bg-ov-card pl-10 text-[15px] shadow-none"
               aria-label="Search by name or club"
             />
           </div>
-          <Select
-            value={sort}
-            disabled={!sortApplies(preset)}
-            onValueChange={(value) => {
-              resetPage();
-              setSort(value as NonNullable<MarketSearchInput["sort"]>);
-            }}
-          >
-            <SelectTrigger
-              aria-label="Sort"
-              {...(sortApplies(preset) ? {} : { title: "This quick pick ranks by value for money" })}
-              className="h-11 w-40 rounded-[10px] border-ov-control bg-transparent sm:h-9 sm:w-44"
-            >
-              <SelectValue>{sortApplies(preset) ? SORT_LABELS[sort] : RANKED_SORT_LABEL}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(SORT_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <button
             type="button"
-            className={`${OUTLINE} ${filtersOpen ? "border-ov-accent" : ""}`}
+            className={`${OUTLINE} justify-self-start`}
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
           >
-            Filters
-            {activeFilters > 0 && (
-              <span className="ml-1.5 rounded-full bg-ov-accent px-1.5 text-[10px] font-semibold text-black">
-                {activeFilters}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            className={`${OUTLINE} ${needsOpen ? "border-ov-accent" : ""}`}
-            onClick={() => setNeedsOpen((open) => !open)}
-            aria-expanded={needsOpen}
-          >
-            Cover my gaps
-            {highNeeds > 0 && (
-              <span className="ml-1.5 rounded bg-destructive/20 px-1 text-[10px] font-semibold text-destructive">
-                {highNeeds}
-              </span>
-            )}
+            <SlidersHorizontal className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Filters
+            {activeFilters > 0 && <span className="text-[13px] text-ov-muted">{activeFilters}</span>}
           </button>
           <button type="submit" className={PRIMARY}>
             Search
           </button>
         </form>
 
-        <details className="rounded-xl border border-ov-border bg-ov-card">
-          <summary className="cursor-pointer px-4 py-3 text-sm text-ov-muted">Quick picks{preset ? ` · ${PRESET_LABELS[preset]}` : ""}</summary>
-        <div className="flex flex-wrap gap-1.5 px-4 pb-3">
-          {(Object.keys(PRESET_LABELS) as MarketPreset[]).map((key) => {
-            const active = preset === key;
-            return (
+        {filtersOpen && (
+        <div className="space-y-6 border-b border-ov-line py-6">
+          <div>
+            <p className={`mb-2 ${LABEL}`}>Sort</p>
+            <Select
+              value={sort}
+              disabled={!sortApplies(preset)}
+              onValueChange={(value) => {
+                resetPage();
+                setSort(value as NonNullable<MarketSearchInput["sort"]>);
+              }}
+            >
+              <SelectTrigger
+                aria-label="Sort"
+                {...(sortApplies(preset) ? {} : { title: "This quick pick ranks by value for money" })}
+                className="h-11 w-56 rounded-xl border-ov-line bg-ov-card text-[15px] shadow-none"
+              >
+                <SelectValue>{sortApplies(preset) ? SORT_LABELS[sort] : RANKED_SORT_LABEL}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(SORT_LABELS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div role="group" aria-label="Quick picks">
+            <p className={`mb-2 ${LABEL}`}>Quick picks{preset ? ` · ${PRESET_LABELS[preset]}` : ""}</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(PRESET_LABELS) as MarketPreset[]).map((key) => {
+                const active = preset === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      resetPage();
+                      setPreset(active ? null : key);
+                    }}
+                    aria-pressed={active}
+                    className={`min-h-11 rounded-xl border px-4 text-[15px] transition-colors duration-200 ${
+                      active ? "border-ov-text text-ov-text" : "border-ov-line text-ov-muted hover:text-ov-text"
+                    }`}
+                  >
+                    {PRESET_LABELS[key]}
+                  </button>
+                );
+              })}
+            </div>
+            {preset && <p className={`mt-2 ${LABEL}`}>{PRESET_HINTS[preset]}</p>}
+          </div>
+
+          <div>
+            <p className={`mb-2 ${LABEL}`}>Position</p>
+            <div className="flex flex-wrap gap-2">
+              {POSITIONS.map((position) => {
+                const active = positions.includes(position);
+                return (
+                  <button
+                    key={position}
+                    type="button"
+                    onClick={() => togglePosition(position)}
+                    aria-pressed={active}
+                    className={`min-h-11 min-w-12 rounded-xl border px-3 text-[15px] transition-colors duration-200 ${
+                      active ? "border-ov-text text-ov-text" : "border-ov-line text-ov-muted hover:text-ov-text"
+                    }`}
+                  >
+                    {position}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <RangeField label="OVR" digits={2} min={minOverall} max={maxOverall}
+              onMin={(value) => { resetPage(); setMinOverall(value); }}
+              onMax={(value) => { resetPage(); setMaxOverall(value); }}
+              minPlaceholder="e.g. 70" maxPlaceholder="e.g. 78" />
+            <RangeField label="Potential" digits={2} min={minPotential} max={maxPotential}
+              onMin={(value) => { resetPage(); setMinPotential(value); }}
+              onMax={(value) => { resetPage(); setMaxPotential(value); }}
+              minPlaceholder="e.g. 80" maxPlaceholder="e.g. 90" />
+            <RangeField label="Age" digits={2} min={minAge} max={maxAge}
+              onMin={(value) => { resetPage(); setMinAge(value); }}
+              onMax={(value) => { resetPage(); setMaxAge(value); }}
+              minPlaceholder="e.g. 16" maxPlaceholder="e.g. 23" />
+            <RangeField label="Value (€)" digits={12} min={minValue} max={maxValue}
+              onMin={(value) => { resetPage(); setMinValue(value); }}
+              onMax={(value) => { resetPage(); setMaxValue(value); }}
+              minPlaceholder="e.g. 0" maxPlaceholder="e.g. 40000000" />
+            <RangeField label="Wage (€ per week)" digits={9} min={minWage} max={maxWage}
+              onMin={(value) => { resetPage(); setMinWage(value); }}
+              onMax={(value) => { resetPage(); setMaxWage(value); }}
+              minPlaceholder="e.g. 0" maxPlaceholder="e.g. 100000" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <label className={`space-y-1 ${LABEL}`}>
+              Foot
+              <Select
+                value={foot}
+                onValueChange={(value) => {
+                  resetPage();
+                  setFoot(value);
+                }}
+              >
+                <SelectTrigger aria-label="Preferred foot" className="h-11 rounded-xl border-ov-line bg-ov-card text-[15px] text-ov-text shadow-none">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="Right">Right</SelectItem>
+                  <SelectItem value="Left">Left</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className={`space-y-1 ${LABEL}`}>
+              League
+              <Select
+                value={league}
+                onValueChange={(value) => {
+                  resetPage();
+                  setLeague(value);
+                }}
+              >
+                <SelectTrigger aria-label="League" className="h-11 rounded-xl border-ov-line bg-ov-card text-[15px] text-ov-text shadow-none">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All leagues</SelectItem>
+                  {(leagues.data ?? []).map((name) => (
+                    <SelectItem key={name} value={name}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {budget != null && (
               <button
-                key={key}
                 type="button"
+                className={OUTLINE}
                 onClick={() => {
                   resetPage();
-                  setPreset(active ? null : key);
+                  setMaxValue(String(budget));
                 }}
-                aria-pressed={active}
-                className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                  active
-                    ? "border-ov-accent text-ov-text"
-                    : "border-ov-control text-ov-muted hover:text-ov-text"
-                }`}
               >
-                {PRESET_LABELS[key]}
+                Within budget ({formatMoney(budget)})
               </button>
-            );
-          })}
+            )}
+            <button type="button" className={TEXT_BUTTON} onClick={resetAll}>
+              Reset filters
+            </button>
+          </div>
         </div>
+        )}
 
-        {preset && <p className="px-4 pb-3 text-xs text-ov-muted">{PRESET_HINTS[preset]}</p>}
-        </details>
+        <button
+          type="button"
+          className={SLIM_ROW}
+          onClick={() => setNeedsOpen((open) => !open)}
+          aria-expanded={needsOpen}
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            {highNeeds > 0 && <span className="size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />}
+            <span>Cover my gaps{highNeeds > 0 ? ` · ${highNeeds}` : ""}</span>
+          </span>
+          <ChevronDown className={`size-4 shrink-0 text-ov-muted transition-transform duration-200 ${needsOpen ? "rotate-180" : ""}`} aria-hidden />
+        </button>
 
         {needsOpen && (
-          <section className="space-y-2 rounded-lg border border-border/60 bg-card/40 p-3">
-            <header className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-sm font-bold uppercase tracking-[0.15em]">
-                Squad analysis
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Club level {level ?? "–"} OVR
-                {squadAvgAge != null ? ` · average age ${squadAvgAge} yrs` : ""}
-              </p>
-            </header>
-            <p className="text-xs text-muted-foreground">
-              Click a position to automatically filter the market to relevant,
-              realistic players for that role.
+          <section aria-label="Squad analysis" className="pb-4">
+            <p className={`py-3 ${LABEL}`}>
+              Club level {level ?? "–"} OVR
+              {squadAvgAge != null ? ` · average age ${squadAvgAge} yrs` : ""} · Choose a position to filter
+              the search to realistic players for that role.
             </p>
-            <ul className="space-y-2">
+            <ul>
               {needs.map((need) => {
                 const meta = PRIORITY_META[need.priority];
                 const active = focusPosition === need.position;
@@ -609,27 +733,19 @@ function MarketPage() {
                       type="button"
                       onClick={() => applyNeed(need)}
                       aria-pressed={active}
-                      className={`w-full rounded-md border p-2.5 text-left transition-colors ${
-                        active
-                          ? "border-primary bg-primary/10"
-                          : "border-border/60 bg-background/40 hover:border-primary/60"
-                      }`}
+                      className={`${SLIM_ROW} ${active ? "bg-ov-card" : ""}`}
                     >
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.tone} border`}>
-                          {meta.dot} {meta.label}
+                      <span className="min-w-0 px-1">
+                        <span className="block">
+                          <span className="font-medium">{need.label}</span>
+                          <span className="text-ov-muted"> · {meta.label}</span>
                         </span>
-                        <span className="font-semibold">{need.label}</span>
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">{need.reason}</span>
-                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                        <span>{needCoverText(need)}</span>
-                        <span>Best {need.bestOverall ?? "–"} OVR</span>
-                        <span>Avg {need.averageOverall ?? "–"} OVR</span>
-                        <span>
-                          Depth {need.depth} / {need.required}
+                        <span className={`mt-1 block ${LABEL}`}>{need.reason}</span>
+                        <span className={`mt-1 block ${LABEL}`}>
+                          {needCoverText(need)} · Best {need.bestOverall ?? "–"} OVR · Avg {need.averageOverall ?? "–"} OVR · Depth {need.depth} / {need.required}
                         </span>
                       </span>
+                      <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
                     </button>
                   </li>
                 );
@@ -638,295 +754,85 @@ function MarketPage() {
           </section>
         )}
 
-        {filtersOpen && (
-        <div className="space-y-4 rounded-2xl border border-ov-border bg-ov-card p-5">
-        <div className="flex flex-wrap gap-2">
-          {budget != null && (
-            <button
-              type="button"
-              className={OUTLINE}
-              onClick={() => {
-                resetPage();
-                setMaxValue(String(budget));
-              }}
-            >
-              Within budget ({formatMoney(budget)})
-            </button>
-          )}
-          <button type="button" className={`${OUTLINE} border-transparent text-ov-muted`} onClick={resetAll}>
-            Reset filters
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {POSITIONS.map((position) => {
-            const active = positions.includes(position);
-            return (
-              <button
-                key={position}
-                type="button"
-                onClick={() => togglePosition(position)}
-                aria-pressed={active}
-                className={`rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${
-                  active
-                    ? "border-primary bg-primary/15 text-primary"
-                    : "border-border/60 text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {position}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <RangeField
-            label="OVR"
-            digits={2}
-            min={minOverall}
-            max={maxOverall}
-            onMin={(value) => {
-              resetPage();
-              setMinOverall(value);
-            }}
-            onMax={(value) => {
-              resetPage();
-              setMaxOverall(value);
-            }}
-            minPlaceholder="e.g. 70"
-            maxPlaceholder="e.g. 78"
-          />
-          <RangeField
-            label="Potential"
-            digits={2}
-            min={minPotential}
-            max={maxPotential}
-            onMin={(value) => {
-              resetPage();
-              setMinPotential(value);
-            }}
-            onMax={(value) => {
-              resetPage();
-              setMaxPotential(value);
-            }}
-            minPlaceholder="e.g. 80"
-            maxPlaceholder="e.g. 90"
-          />
-          <RangeField
-            label="Age"
-            digits={2}
-            min={minAge}
-            max={maxAge}
-            onMin={(value) => {
-              resetPage();
-              setMinAge(value);
-            }}
-            onMax={(value) => {
-              resetPage();
-              setMaxAge(value);
-            }}
-            minPlaceholder="e.g. 16"
-            maxPlaceholder="e.g. 23"
-          />
-          <RangeField
-            label="Value (€)"
-            digits={12}
-            min={minValue}
-            max={maxValue}
-            onMin={(value) => {
-              resetPage();
-              setMinValue(value);
-            }}
-            onMax={(value) => {
-              resetPage();
-              setMaxValue(value);
-            }}
-            minPlaceholder="e.g. 0"
-            maxPlaceholder="e.g. 40000000"
-          />
-          <RangeField
-            label="Wage (€ per week)"
-            digits={9}
-            min={minWage}
-            max={maxWage}
-            onMin={(value) => {
-              resetPage();
-              setMinWage(value);
-            }}
-            onMax={(value) => {
-              resetPage();
-              setMaxWage(value);
-            }}
-            minPlaceholder="e.g. 0"
-            maxPlaceholder="e.g. 100000"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Foot
-            <Select
-              value={foot}
-              onValueChange={(value) => {
-                resetPage();
-                setFoot(value);
-              }}
-            >
-              <SelectTrigger aria-label="Preferred foot">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="Right">Right</SelectItem>
-                <SelectItem value="Left">Left</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
-            League
-            <Select
-              value={league}
-              onValueChange={(value) => {
-                resetPage();
-                setLeague(value);
-              }}
-            >
-              <SelectTrigger aria-label="League">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All leagues</SelectItem>
-                {(leagues.data ?? []).map((name) => (
-                  <SelectItem key={name} value={name}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
-        </div>
-        </div>
-        )}
-
         {invalidRanges.length > 0 && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+          <p className="py-2 text-[13px] text-ov-warn">
             Invalid range in: {invalidRanges.join(", ")}. Minimum must not be greater than
             maximum — the filter is temporarily ignored.
           </p>
         )}
 
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className={`flex min-h-11 items-center justify-between pt-4 ${LABEL}`}>
           <span>
             {results.isFetching ? (
               <span className="inline-flex items-center gap-1.5">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching…
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Searching…
               </span>
             ) : (
               `${total.toLocaleString("en-GB")} players found`
             )}
           </span>
           {pageCount > 1 && (
-            <span className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={page === 0}
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
-              >
+            <span className="flex items-center gap-1">
+              <button type="button" className={TEXT_BUTTON + " disabled:opacity-40"} disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>
                 Previous
-              </Button>
+              </button>
               <span>
                 Page {page + 1} of {pageCount}
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={page + 1 >= pageCount}
-                onClick={() => setPage((current) => current + 1)}
-              >
+              <button type="button" className={TEXT_BUTTON + " disabled:opacity-40"} disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>
                 Next
-              </Button>
+              </button>
             </span>
           )}
         </div>
 
-        <MarketTable>
+        <ul aria-label="Search results" className="border-t border-ov-line">
           {visiblePlayers.map((player) => (
-            <PlayerRow
-              key={player.id}
-              player={player}
-              delta={upgradeDelta(player)}
-              isTarget={targetIds.has(player.id)}
-              pending={toggleTarget.isPending}
-              onToggle={() => toggleTarget.mutate(player)}
-              onSign={() => setSigning(player)}
-            />
+            <PlayerRow key={player.id} player={player} {...rowActions(player)} />
           ))}
           {!results.isFetching && (results.data?.players.length ?? 0) === 0 && (
-            <tr>
-              <td colSpan={8} className="px-5 py-8 text-center text-sm text-ov-muted">
-                No players match your filters.
-              </td>
-            </tr>
+            <li className="py-10 text-[15px] text-ov-muted">No players match your filters.</li>
           )}
-        </MarketTable>
+        </ul>
       </TabsContent>
 
-      <TabsContent value="targets" className="space-y-4">
-      <section className="rounded-2xl border border-ov-border bg-ov-card">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-ov-line px-5 py-4">
-          <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">
-            Wishlist ({targets.data?.length ?? 0})
-          </h2>
-          <span className="flex items-center gap-3 text-xs text-ov-muted">
-            <span>
-              Expected spend {formatMoney(targetSpend)}{budget != null && <> of {formatMoney(budget)} budget</>}
-            </span>
-            {budget == null && (
-              <button type="button" onClick={() => setBudgetOpen(true)} className={OUTLINE}>
-                Set budget
-              </button>
-            )}
+      <TabsContent value="targets" className="mt-0 space-y-2">
+        <p className="flex flex-wrap items-center gap-x-3 text-[15px]">
+          <span>
+            {targets.data?.length ?? 0} {(targets.data?.length ?? 0) === 1 ? "target" : "targets"} · Expected spend {formatMoney(targetSpend)}
+            {budget != null && <> of {formatMoney(budget)} budget · Remaining {formatMoney(budget - targetSpend)}</>}
           </span>
-        </div>
-        {(targets.data?.length ?? 0) === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-ov-muted">
-            Your wishlist is empty. Add players from the suggestions or the search below.
-          </p>
-        ) : (
-          <ul>
-            {(targets.data ?? []).map((target, index) => {
-              const p = target.fc_players;
-              if (!p) return null;
-              return (
-                <li
-                  key={target.id}
-                  className={`flex flex-wrap items-center gap-3 px-5 py-3 ${index > 0 ? "border-t border-[#141414]" : ""}`}
-                >
-                  <PlayerAvatar name={p.short_name} src={p.face_url} size="sm" />
-                  <div className="min-w-[140px] flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium">{p.short_name}</span>
-                      <span className="rounded-md border border-ov-control px-1.5 py-px text-[11px] text-ov-muted">
-                        {p.positions[0] ?? "–"}
-                      </span>
-                    </div>
-                    <div className="text-xs text-ov-muted">
-                      {p.age ?? "–"} yrs · <span className="font-tight font-semibold text-ov-text">{p.overall ?? "–"}</span>
-                      {" / "}
-                      <span className={(p.potential ?? 0) > (p.overall ?? 0) ? "text-ov-accent" : ""}>{displayPotential(p.overall, p.potential) ?? "–"}</span>
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-1.5 text-xs text-ov-muted">
-                    Price
+          {budget == null && (
+            <button type="button" onClick={() => setBudgetOpen(true)} className={TEXT_BUTTON}>
+              Set budget
+            </button>
+          )}
+        </p>
+        <ul aria-label="Wishlist" className="border-t border-ov-line">
+          {(targets.data ?? []).map((target) => {
+            const p = target.fc_players;
+            if (!p) return null;
+            return (
+              <PlayerRow
+                key={target.id}
+                player={p}
+                {...rowActions(p)}
+                isTarget
+                pending={toggleTarget.isPending || removeWish.isPending}
+                onToggle={() => removeWish.mutate(p.id)}
+                footer={`${PRIORITY_LABELS[target.priority] ?? "Medium"} priority${
+                  target.expected_price != null ? ` · Expected price ${formatMoney(Number(target.expected_price))}` : ""
+                }`}
+              >
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className={`space-y-1 ${LABEL}`}>
+                    Expected price
                     <input
                       key={`${target.id}-${target.expected_price ?? ""}`}
                       defaultValue={target.expected_price == null ? "" : String(Math.round(Number(target.expected_price)))}
                       inputMode="numeric"
                       aria-label={`Expected price for ${p.short_name}`}
-                      className="h-8 w-28 rounded-lg border border-ov-control bg-transparent px-2 text-sm text-ov-text tabular-nums"
+                      className="block h-11 w-36 rounded-xl border border-ov-line bg-ov-card px-3 text-[15px] text-ov-text tabular-nums outline-none focus:border-ov-muted"
                       onBlur={(e) => {
                         const raw = e.target.value.trim();
                         const next = raw === "" ? null : Number(raw.replace(/[^\d.]/g, ""));
@@ -941,7 +847,7 @@ function MarketPage() {
                     value={String(target.priority)}
                     onValueChange={(v) => editTarget.mutate({ targetId: target.id, priority: Number(v) })}
                   >
-                    <SelectTrigger className="h-8 w-[110px] rounded-lg border-ov-control bg-transparent text-xs" aria-label="Priority">
+                    <SelectTrigger className="h-11 w-44 rounded-xl border-ov-line bg-ov-card text-[15px] shadow-none" aria-label="Priority">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -952,254 +858,121 @@ function MarketPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <button type="button" onClick={() => setSigning(p)} className={`${OUTLINE} h-8 gap-1.5 text-xs`}>
-                    <UserPlus className="h-3.5 w-3.5" /> Sign
-                  </button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={removeWish.isPending}
-                    onClick={() => removeWish.mutate(p.id)}
-                    aria-label="Remove from wishlist"
-                  >
-                    <Star className="h-4 w-4 fill-ov-accent text-ov-accent" />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-
-        <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-ov-border bg-ov-card">
-          <Stat label="Number of targets" value={String(targets.data?.length ?? 0)} />
-          <Stat label="Expected spend" value={formatMoney(targetSpend)} />
-          <Stat
-            label="Remaining budget"
-            value={budget == null ? "–" : formatMoney(budget - targetSpend)}
-          />
-        </div>
-
-        <details className="group rounded-2xl border border-ov-border bg-ov-card">
-          <summary className="cursor-pointer px-5 py-4 text-sm font-medium">Compare wishlist players</summary>
-        <MarketTable>
-          {(targets.data ?? []).map((target) =>
-            target.fc_players ? (
-              <PlayerRow
-                key={target.id}
-                player={target.fc_players}
-                delta={upgradeDelta(target.fc_players)}
-                isTarget
-                pending={toggleTarget.isPending}
-                onToggle={() => toggleTarget.mutate(target.fc_players!)}
-                onSign={() => setSigning(target.fc_players!)}
-                footer={`Priority: ${PRIORITY_LABELS[target.priority] ?? "Medium"}${
-                  target.expected_price != null
-                    ? ` · Expected price ${formatMoney(Number(target.expected_price))}`
-                    : ""
-                }`}
-              />
-            ) : null,
-          )}
+                </div>
+              </PlayerRow>
+            );
+          })}
           {(targets.data?.length ?? 0) === 0 && (
-            <tr>
-              <td colSpan={8} className="px-5 py-8 text-center text-sm text-ov-muted">
-                Your wishlist is empty. Add players from the suggestions or the search below.
-              </td>
-            </tr>
+            <li className="py-10 text-[15px] text-ov-muted">
+              Your wishlist is empty. Add players from Search or Suggestions.
+            </li>
           )}
-        </MarketTable>
-        </details>
+        </ul>
       </TabsContent>
 
-      <TabsContent value="suggestions" className="space-y-6">
-      <div className="grid gap-6 md:grid-cols-3">
-        {topNeeds.map((need, index) => (
-          <div key={need.position} className="flex flex-col rounded-2xl border border-ov-border bg-ov-card p-5">
-            <div className="flex items-center gap-2 text-xs text-ov-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-ov-warn" /> Priority {index + 1}
-            </div>
-            <div className="mt-2 font-tight text-[28px] font-bold tracking-[-0.03em]">
-              {need.label}
-            </div>
-            <p className="mt-1 flex-1 text-sm text-ov-muted">
-              Best {need.bestOverall ?? "–"} OVR · club level {level ?? "–"} · {needCoverText(need)}
-            </p>
+      <TabsContent value="suggestions" className="mt-0 space-y-10">
+        <section aria-labelledby="transfer-needs">
+          <h3 id="transfer-needs" className={`mb-2 ${LABEL}`}>Needs</h3>
+          {topNeeds.map((need) => (
             <button
+              key={need.position}
               type="button"
               onClick={() => applyNeed(need)}
-              className={`mt-4 self-start ${index === 0 ? PRIMARY : OUTLINE}`}
+              aria-label={`Find ${need.position}`}
+              aria-pressed={shortlistPosition === need.position}
+              className={SLIM_ROW}
             >
-              Find {need.position}
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block">{need.label} · Best {need.bestOverall ?? "–"} OVR, club level {level ?? "–"}</span>
+                  <span className={`mt-1 block ${LABEL}`}>{needCoverText(need)}</span>
+                </span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
             </button>
-          </div>
-        ))}
-        {topNeeds.length === 0 && (
-          <div className="flex flex-col rounded-2xl border border-ov-border bg-ov-card p-5 md:col-span-2">
-            <div className="flex items-center gap-2 text-xs text-ov-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-ov-accent" /> Squad needs
-            </div>
-            <div className="mt-2 font-tight text-[28px] font-bold tracking-[-0.03em]">{NO_URGENT_NEEDS}</div>
-            <p className="mt-1 flex-1 text-sm text-ov-muted">
-              Every key position is covered at the club's level{level == null ? "" : ` (${level})`}.
+          ))}
+          {topNeeds.length === 0 && (
+            <p className="border-b border-ov-line py-4 text-[15px]">
+              {NO_URGENT_NEEDS}
+              <span className={`mt-1 block ${LABEL}`}>
+                Every key position is covered at the club's level{level == null ? "" : ` (${level})`}.
+              </span>
             </p>
-          </div>
-        )}
-        <div className="flex flex-col rounded-2xl border border-ov-border bg-ov-card p-5">
-          <div className="text-xs text-ov-muted">Budget</div>
-          <div className="mt-2 font-tight text-[28px] font-bold tracking-[-0.03em]">
-            {budget == null ? "–" : formatMoney(budget)}
-          </div>
-          <p className="mt-1 flex-1 text-sm text-ov-muted">Wages {formatWage(wageTotal)}</p>
-          <button type="button" onClick={() => setBudgetOpen(true)} className={`mt-4 self-start ${OUTLINE}`}>
-            {budget == null ? "Set budget" : "Edit budget"}
-          </button>
-        </div>
-      </div>
+          )}
+        </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <div className="min-w-0 rounded-2xl border border-ov-border bg-ov-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ov-line px-5 py-4">
-            <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">
+        <section aria-labelledby="transfer-suggested">
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h3 id="transfer-suggested" className={LABEL}>
               {shortlistPosition ? `Suggested ${shortlistPosition} targets` : "Suggested targets"}
-            </h2>
+            </h3>
             <div className="text-right">
-              <label
-                className={`inline-flex items-center gap-2 text-xs text-ov-muted ${withinBudget.enabled ? "" : "opacity-60"}`}
-              >
+              <label className={`inline-flex min-h-11 items-center gap-2 ${LABEL} ${withinBudget.enabled ? "" : "opacity-60"}`}>
                 <input
                   type="checkbox"
                   checked={withinBudget.checked}
                   disabled={!withinBudget.enabled}
                   aria-describedby={withinBudget.hint ? "within-budget-hint" : undefined}
                   onChange={(e) => setWantsWithinBudget(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--ov-accent)]"
+                  className="h-4 w-4 accent-[var(--ov-text)]"
                 />
                 Within budget
               </label>
               {withinBudget.hint && (
-                <p id="within-budget-hint" className="mt-1 text-[11px] text-ov-muted">
+                <p id="within-budget-hint" className={LABEL}>
                   {withinBudget.hint}
                 </p>
               )}
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-ov-muted">
-                  <th className="px-5 py-3 font-medium">Player</th>
-                  <th className="px-3 py-3 font-medium">Age</th>
-                  <th className="px-3 py-3 font-medium">OVR</th>
-                  <th className="px-3 py-3 font-medium">POT</th>
-                  <th className="px-3 py-3 font-medium">Value</th>
-                  <th className="px-5 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {suggestions.slice(0, 6).map((player) => {
-                  const on = targetIds.has(player.id);
-                  return (
-                    <tr key={player.id} className="border-t border-[#141414]">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{player.short_name}</span>
-                          <span className="rounded-md border border-ov-control px-1.5 py-px text-[11px] text-ov-muted">
-                            {player.positions[0] ?? "–"}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 tabular-nums text-ov-muted">{player.age ?? "–"}</td>
-                      <td className="px-3 py-3 font-tight text-[17px] font-semibold tabular-nums">
-                        {player.overall ?? "–"}
-                      </td>
-                      <td
-                        className={`px-3 py-3 font-tight font-semibold tabular-nums ${(player.potential ?? 0) > (player.overall ?? 0) ? "text-ov-accent" : "text-ov-muted"}`}
-                      >
-                        {displayPotential(player.overall, player.potential) ?? "–"}
-                      </td>
-                      <td className="px-3 py-3 tabular-nums text-ov-muted">
-                        {formatMoney(player.value_eur == null ? null : Number(player.value_eur))}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <button
-                          type="button"
-                          disabled={toggleTarget.isPending}
-                          onClick={() => toggleTarget.mutate(player)}
-                          className={`${OUTLINE} h-8 ${on ? "border-ov-accent text-ov-accent" : ""}`}
-                        >
-                          {on ? "On wishlist" : "Add to wishlist"}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {suggestions.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-ov-muted">
-                      {suggestionResults.isFetching ? "Loading players…" : "No suitable players found."}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          <ul className="border-t border-ov-line">
+            {suggestions.slice(0, 6).map((player) => (
+              <PlayerRow key={player.id} player={player} {...rowActions(player)} />
+            ))}
+            {suggestions.length === 0 && (
+              <li className="py-10 text-[15px] text-ov-muted">
+                {suggestionResults.isFetching ? "Loading players…" : "No suitable players found."}
+              </li>
+            )}
+          </ul>
+        </section>
 
-        <div className="rounded-2xl border border-ov-border bg-ov-card">
-          <div className="flex items-baseline justify-between gap-3 border-b border-ov-line px-5 py-4">
-            <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">Expiring contracts</h2>
+        <section aria-labelledby="transfer-expiring">
+          <div className="flex items-center justify-between gap-4">
+            <h3 id="transfer-expiring" className={LABEL}>Expiring contracts</h3>
             {expiring.length > 6 ? (
-              <Link
-                to="/karrierer/$id/trup"
-                params={{ id }}
-                search={{ contract: "expiring" }}
-                className="text-sm text-ov-muted hover:text-ov-text"
-              >
+              <Link to="/karrierer/$id/trup" params={{ id }} search={{ contract: "expiring" }} className={TEXT_BUTTON}>
                 See all ({expiring.length})
               </Link>
             ) : (
-              <span className="text-xs text-ov-muted">Within the next season</span>
+              <span className={`inline-flex min-h-11 items-center ${LABEL}`}>Within the next season</span>
             )}
           </div>
-          <ul>
-            {expiring.slice(0, 6).map((row, index) => (
-              <li
-                key={row.player.id}
-                className={`flex items-center gap-3 px-5 py-3 ${index > 0 ? "border-t border-[#141414]" : ""}`}
-              >
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ov-warn" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-medium">{row.player.name}</span>
-                    <span className="rounded-md border border-ov-control px-1.5 py-px text-[11px] text-ov-muted">
-                      {row.position ?? "–"}
-                    </span>
-                  </div>
-                  <div className="text-xs text-ov-muted">
-                    {row.current?.overall ?? "–"} OVR · {row.current?.age ?? "–"} yrs
-                  </div>
-                </div>
+          <ul className="border-t border-ov-line">
+            {expiring.slice(0, 6).map((row) => (
+              <li key={row.player.id}>
                 <Link
                   to="/karrierer/$id/spiller/$playerId"
                   params={{ id, playerId: row.player.id }}
-                  className={`${OUTLINE} h-8`}
+                  aria-label={`Renew ${row.player.name}`}
+                  className={`${SLIM_ROW} min-h-[72px]`}
                 >
-                  Renew
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{row.player.name}</span>
+                    <span className={`mt-1 block ${LABEL}`}>
+                      {row.position ?? "Position not set"} · {row.current?.overall ?? "–"} OVR · {row.current?.age ?? "–"} yrs
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 text-ov-muted">Renew <ArrowRight className="size-4" aria-hidden /></span>
                 </Link>
               </li>
             ))}
             {expiring.length === 0 && (
-              <li className="px-5 py-8 text-center text-sm text-ov-muted">
-                No contracts expire this season.
-              </li>
+              <li className="py-10 text-[15px] text-ov-muted">No contracts expire this season.</li>
             )}
           </ul>
-        </div>
-      </div>
-
+        </section>
       </TabsContent>
       <SignPlayerDialog
         careerId={id}
@@ -1226,38 +999,10 @@ function pricePerPoint(player: MarketPlayer): string | null {
   return formatMoney(Math.round(value / player.overall));
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border-l border-ov-line p-4 first:border-l-0">
-      <p className="text-xs text-ov-muted">{label}</p>
-      <p className="mt-1 font-tight text-xl font-semibold tracking-[-0.03em]">{value}</p>
-    </div>
-  );
-}
-
-function MarketTable({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-ov-border bg-ov-card">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-ov-muted">
-              <th className="px-3 py-3 font-medium sm:px-5">Player</th>
-              <th className="hidden lg:table-cell px-3 py-3 font-medium">Age</th>
-              <th className="px-3 py-3 font-medium">OVR</th>
-              <th className="hidden sm:table-cell px-3 py-3 font-medium">POT</th>
-              <th className="hidden md:table-cell px-3 py-3 font-medium">Value</th>
-              <th className="hidden lg:table-cell px-3 py-3 font-medium">vs. squad</th>
-              <th className="px-5 py-3" colSpan={2} />
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * One player: name, position and value on the left, OVR on the right and one
+ * add button. Tapping the row opens the detail view, where signing lives.
+ */
 function PlayerRow({
   player,
   delta,
@@ -1266,6 +1011,7 @@ function PlayerRow({
   onToggle,
   onSign,
   footer,
+  children,
 }: {
   player: MarketPlayer;
   delta: number | null;
@@ -1274,119 +1020,90 @@ function PlayerRow({
   onToggle: () => void;
   onSign: () => void;
   footer?: string;
+  children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const value = formatMoney(player.value_eur == null ? null : Number(player.value_eur));
   return (
-    <>
-      <tr
-        className="cursor-pointer border-t border-[#141414] hover:bg-ov-line"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        <td className="px-3 py-3 sm:px-5">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <PlayerAvatar name={player.short_name} src={player.face_url} size="sm" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="max-w-[135px] truncate font-medium sm:max-w-none">{player.short_name}</span>
-                {player.positions.slice(0, 3).map((position) => (
-                  <span
-                    key={position}
-                    className="rounded-md border border-ov-control px-1.5 py-px text-[11px] text-ov-muted"
-                  >
-                    {position}
-                  </span>
-                ))}
-              </div>
-              <p className="hidden truncate text-xs text-ov-muted sm:block">
-                {player.club_name ?? "No club"} · {player.league_name ?? "–"}
-              </p>
-              <p className="text-xs text-ov-muted md:hidden">{formatMoney(player.value_eur == null ? null : Number(player.value_eur))}</p>
-              {footer && <p className="text-[11px] text-ov-accent">{footer}</p>}
-            </div>
-          </div>
-        </td>
-        <td className="hidden px-3 py-3 tabular-nums text-ov-muted lg:table-cell">{player.age ?? "–"}</td>
-        <td className="px-3 py-3 font-tight text-[17px] font-semibold tabular-nums">
-          {player.overall ?? "–"}
-        </td>
-        <td
-          className={`hidden px-3 py-3 font-tight font-semibold tabular-nums sm:table-cell ${growthOf(player) > 0 ? "text-ov-accent" : "text-ov-muted"}`}
+    <li className="border-b border-ov-line">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={`${player.short_name}, details`}
+          className="overview-row grid min-h-[72px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-3 text-left text-[15px]"
         >
-          {displayPotential(player.overall, player.potential) ?? "–"}
-        </td>
-        <td className="hidden px-3 py-3 tabular-nums text-ov-muted md:table-cell">
-          {formatMoney(player.value_eur == null ? null : Number(player.value_eur))}
-        </td>
-        <td className="hidden px-3 py-3 tabular-nums lg:table-cell">
-          {delta == null ? (
-            <span className="text-ov-muted">–</span>
-          ) : delta > 0 ? (
-            <span className="font-semibold text-ov-accent">+{delta}</span>
-          ) : (
-            <span className="text-ov-muted">{delta}</span>
-          )}
-        </td>
-        <td className="py-3 sm:pl-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={pending}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle();
-            }}
-            aria-label={isTarget ? "Remove from wishlist" : "Add to wishlist"}
-          >
-            {isTarget ? (
-              <Star className="h-4 w-4 fill-ov-accent text-ov-accent" />
-            ) : (
-              <StarOff className="h-4 w-4 text-ov-muted" />
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{player.short_name}</span>
+            <span className="mt-1 block truncate text-[13px] text-ov-muted">
+              {player.positions.slice(0, 3).join(" · ") || "–"} · {value}
+            </span>
+            {footer && <span className="mt-1 block truncate text-[13px] text-ov-muted">{footer}</span>}
+          </span>
+          <span className="flex shrink-0 items-baseline gap-2">
+            <span className="text-xl tabular-nums">{player.overall ?? "–"}</span>
+            <span className="text-[13px] text-ov-muted">OVR</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={onToggle}
+          aria-pressed={isTarget}
+          aria-label={isTarget ? "Remove from wishlist" : "Add to wishlist"}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-ov-line text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-50"
+        >
+          {isTarget ? <Check className="size-4" strokeWidth={1.75} aria-hidden /> : <Plus className="size-4" strokeWidth={1.75} aria-hidden />}
+        </button>
+      </div>
+      {open && (
+        <div className="space-y-4 pb-6 pt-1 text-[13px] text-ov-muted">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <PlayerAvatar name={player.short_name} src={player.face_url} size="sm" />
+            <p className="min-w-0 truncate">
+              {player.club_name ?? "No club"} · {player.league_name ?? "–"}
+            </p>
+          </div>
+          <dl className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-6">
+            {[
+              ["Age", player.age ?? "–"],
+              ["POT", displayPotential(player.overall, player.potential) ?? "–"],
+              ["vs. squad", delta == null ? "–" : delta > 0 ? `+${delta}` : delta],
+              ["Wage", formatWage(player.wage_eur == null ? null : Number(player.wage_eur))],
+              ["Contract", player.contract_until ?? "–"],
+              ["Foot", player.preferred_foot === "Left" ? "Left" : "Right"],
+              ["PAC", player.pace ?? "–"],
+              ["SHO", player.shooting ?? "–"],
+              ["PAS", player.passing ?? "–"],
+              ["DRI", player.dribbling ?? "–"],
+              ["DEF", player.defending ?? "–"],
+              ["PHY", player.physic ?? "–"],
+            ].map(([label, stat]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className={`mt-0.5 text-[15px] tabular-nums ${label === "vs. squad" && delta != null && delta > 0 ? "text-ov-accent" : "text-ov-text"}`}>{stat}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="flex flex-wrap gap-x-3 gap-y-1">
+            {growthOf(player) > 0 && <span className="text-ov-accent">+{growthOf(player)} growth</span>}
+            {pricePerPoint(player) && <span>{pricePerPoint(player)} per OVR point</span>}
+            {player.release_clause_eur != null && (
+              <span>Release clause {formatMoney(Number(player.release_clause_eur))}</span>
             )}
-          </Button>
-        </td>
-        <td className="py-3 pr-2 sm:pr-5">
+          </p>
+          {children}
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSign();
-            }}
+            onClick={onSign}
             aria-label={`Sign ${player.short_name}`}
-            className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-[10px] border border-ov-control text-xs font-medium hover:bg-ov-line sm:h-8 sm:w-auto sm:px-3"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card"
           >
-            <UserPlus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Sign</span>
+            <UserPlus className="size-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Sign player
           </button>
-        </td>
-      </tr>
-      {open && (
-        <tr className="bg-ov-bg/40">
-          <td colSpan={8} className="px-5 pb-4 pt-1 text-xs text-ov-muted">
-            <p className="mb-1">Age {player.age ?? "–"} · POT {displayPotential(player.overall, player.potential) ?? "–"} · vs. squad {delta == null ? "–" : delta > 0 ? `+${delta}` : delta}</p>
-            <p>
-              {formatWage(player.wage_eur == null ? null : Number(player.wage_eur))} · Contract expiry{" "}
-              {player.contract_until ?? "–"} ·{" "}
-              {player.preferred_foot === "Left" ? "Left-footed" : "Right-footed"}
-            </p>
-            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-              {growthOf(player) > 0 && (
-                <span className="font-semibold text-ov-accent">+{growthOf(player)} growth</span>
-              )}
-              {pricePerPoint(player) && <span>{pricePerPoint(player)} per OVR point</span>}
-              {player.release_clause_eur != null && (
-                <span>Release clause {formatMoney(Number(player.release_clause_eur))}</span>
-              )}
-              <span>PAC {player.pace ?? "–"}</span>
-              <span>SHO {player.shooting ?? "–"}</span>
-              <span>PAS {player.passing ?? "–"}</span>
-              <span>DRI {player.dribbling ?? "–"}</span>
-              <span>DEF {player.defending ?? "–"}</span>
-              <span>PHY {player.physic ?? "–"}</span>
-            </p>
-          </td>
-        </tr>
+        </div>
       )}
-    </>
+    </li>
   );
 }

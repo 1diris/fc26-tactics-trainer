@@ -180,26 +180,6 @@
     letter-spacing: -0.04em;
   }
 
-  /* Dialogs use the app's black surfaces and green, also for the controls inside. */
-  .ov-dialog {
-    --background: var(--ov-card);
-    --foreground: var(--ov-text);
-    --card: var(--ov-card);
-    --card-foreground: var(--ov-text);
-    --muted: var(--ov-line);
-    --muted-foreground: var(--ov-muted);
-    --accent: var(--ov-line);
-    --accent-foreground: var(--ov-text);
-    --secondary: var(--ov-line);
-    --secondary-foreground: var(--ov-text);
-    --border: var(--ov-border);
-    --input: var(--ov-control);
-    --primary: var(--ov-accent);
-    --primary-foreground: #000000;
-    --ring: var(--ov-accent);
-    --destructive: var(--ov-danger);
-  }
-
   h1,
   h2,
   h3,
@@ -277,9 +257,16 @@
     );
 }
 
-/* Stage one only: the career overview and the dialog it opens. */
+/*
+ * The approved Overview look, shared by every career page and by everything
+ * that opens on top of the app: dialogs, side sheets, menus and notifications.
+ */
 .minimal-overview-shell,
-.minimal-overview-dialog {
+.minimal-overview-dialog,
+.ov-dialog,
+.ov-sheet,
+.ov-menu,
+.ov-header {
   --ov-bg: oklch(0.145 0 0);
   --ov-card: oklch(0.19 0 0);
   --ov-text: oklch(0.95 0 0);
@@ -289,16 +276,88 @@
   --ov-control: var(--ov-line);
   --ov-accent: oklch(0.7 0.17 150);
   --ov-warn: oklch(0.79 0.14 75);
-  --primary: var(--ov-accent);
-  --dash-bg: var(--ov-bg);
+  --ov-danger: oklch(0.7 0.17 25);
+  --background: var(--ov-bg);
+  --foreground: var(--ov-text);
+  --card: var(--ov-card);
+  --card-foreground: var(--ov-text);
+  --surface: var(--ov-card);
+  --surface-foreground: var(--ov-text);
+  --popover: var(--ov-card);
+  --popover-foreground: var(--ov-text);
+  --muted: var(--ov-line);
   --muted-foreground: var(--ov-muted);
+  --accent: var(--ov-line);
+  --accent-foreground: var(--ov-text);
+  --secondary: var(--ov-line);
+  --secondary-foreground: var(--ov-text);
+  --border: var(--ov-line);
+  --input: var(--ov-line);
+  --primary: var(--ov-accent);
+  --primary-foreground: var(--ov-bg);
+  --ring: var(--ov-muted);
+  --destructive: var(--ov-danger);
+  --destructive-foreground: var(--ov-bg);
+  --warn: var(--ov-warn);
+  --success: var(--ov-accent);
+  --dash-bg: var(--ov-bg);
+  --dash-card: var(--ov-card);
+  --dash-elevated: var(--ov-card);
+  --dash-border: var(--ov-line);
   font-family: var(--font-body);
   color: var(--ov-text);
 }
 
-.minimal-overview-shell :where(h1, h2, h3, p, a, button, span),
-.minimal-overview-dialog :where(h1, h2, h3, p, a, button, span) {
+/* Surfaces that float above the page sit on the lighter surface. */
+.ov-dialog,
+.ov-sheet,
+.ov-menu {
+  --background: var(--ov-card);
+  box-shadow: none;
+}
+
+.ov-dialog,
+.ov-menu {
+  border-radius: 12px;
+  border-color: var(--ov-line);
+}
+
+/* Notifications: same surface, text and radius as menus. */
+.ov-menu [data-sonner-toast] {
+  border: 1px solid var(--ov-line) !important;
+  border-radius: 12px !important;
+  background: var(--ov-card) !important;
+  box-shadow: none !important;
+  color: var(--ov-text) !important;
+  font-family: var(--font-body);
+  font-size: 15px;
+}
+
+.ov-menu [data-sonner-toast] [data-description] {
+  color: var(--ov-muted) !important;
+}
+
+.ov-menu [data-sonner-toast] [data-icon] {
+  color: var(--ov-muted);
+}
+
+.ov-dialog {
+  font-size: 15px;
+}
+
+.minimal-overview-shell :where(h1, h2, h3, h4, p, a, button, span, label, input, select, th, td, summary),
+.ov-header :where(a, button, span, div),
+.ov-dialog :where(h1, h2, h3, h4, p, a, button, span, label, input),
+.ov-sheet :where(h1, h2, h3, h4, p, a, button, span, label, input),
+.ov-menu :where(div, span, button, li) {
   font-family: var(--font-body) !important;
+}
+
+.ov-dialog :where(h2),
+.ov-sheet :where(h2) {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .minimal-overview-shell > div > div {
@@ -307,8 +366,11 @@
 }
 
 .minimal-overview-shell main {
-  max-width: 848px;
   padding: 40px 24px calc(6rem + env(safe-area-inset-bottom));
+}
+
+.minimal-overview-shell.minimal-narrow main {
+  max-width: 848px;
 }
 
 .minimal-overview-shell h1 {
@@ -317,18 +379,40 @@
   letter-spacing: -0.025em;
 }
 
-.minimal-overview-shell header svg {
-  color: var(--ov-muted) !important;
+/* Collapsed sections: a thin divider, a label and a chevron. */
+.ov-section {
+  border-bottom: 1px solid var(--ov-line);
 }
 
-.minimal-overview-shell > div > div > div > div > p > span {
-  background-color: var(--ov-muted);
+.ov-section > summary {
+  display: flex;
+  min-height: 56px;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+  transition: color 180ms ease;
 }
 
-.minimal-overview-shell [aria-label="Career bottom navigation"] {
-  background: var(--ov-bg);
-  border-color: var(--ov-line);
-  backdrop-filter: none;
+.ov-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ov-section > summary .ov-chevron {
+  color: var(--ov-muted);
+  transition: transform 180ms ease;
+}
+
+.ov-section[open] > summary .ov-chevron {
+  transform: rotate(180deg);
+}
+
+.ov-section > summary:focus-visible {
+  outline: 2px solid var(--ov-text);
+  outline-offset: 4px;
+  border-radius: 12px;
 }
 
 .overview-row {
@@ -347,16 +431,6 @@
   border-radius: 12px;
 }
 
-.minimal-overview-dialog {
-  border-radius: 12px;
-  box-shadow: none;
-  font-size: 15px;
-}
-
-.minimal-overview-dialog :where(.text-sm, .text-xs) {
-  font-size: 15px;
-}
-
 @media (min-width: 640px) {
   .minimal-overview-shell main {
     padding-bottom: 64px;
@@ -365,7 +439,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .minimal-overview-shell *,
-  .minimal-overview-dialog * {
+  .ov-dialog,
+  .ov-dialog *,
+  .ov-sheet,
+  .ov-sheet *,
+  .ov-menu,
+  .ov-menu *,
+  .ov-header * {
     animation: none !important;
     transition: none !important;
   }

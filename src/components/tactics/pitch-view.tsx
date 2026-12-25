@@ -25,12 +25,12 @@ export type DropPayload = {
 };
 
 const toneRing = {
-  top: "border-ov-accent",
+  top: "border-ov-text",
   weak: "border-ov-warn",
-  normal: "border-[#3a3a3a]",
+  normal: "border-ov-line",
 } as const;
 
-const LINE = "pointer-events-none absolute border-[#262626]";
+const LINE = "pointer-events-none absolute border-ov-line";
 
 export function PitchView({
   nodes,
@@ -60,7 +60,7 @@ export function PitchView({
   }
 
   return (
-    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#0d0d0d]">
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-ov-card">
       <div className={`${LINE} inset-3 rounded-sm border`} />
       <div className={`${LINE} inset-x-3 top-1/2 border-t`} />
       <div className={`${LINE} left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border`} />
@@ -74,7 +74,7 @@ export function PitchView({
         const active = node.id === selectedId;
         const dragOver = node.id === dragOverSlot;
         const occupied = Boolean(node.playerName && node.playerId);
-        const ring = occupied ? toneRing[node.tone ?? "normal"] : "border-dashed border-[#3a3a3a]";
+        const ring = occupied ? toneRing[node.tone ?? "normal"] : "border-dashed border-ov-line";
         return (
           <button
             key={node.id}
@@ -100,13 +100,13 @@ export function PitchView({
             }`}
           >
             <span
-              className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 bg-black font-tight text-sm font-semibold text-ov-text transition ${ring} ${
-                active ? "ring-2 ring-ov-text ring-offset-2 ring-offset-[#0d0d0d]" : ""
+              className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 bg-ov-bg text-sm font-medium text-ov-text transition ${ring} ${
+                active ? "ring-2 ring-ov-text ring-offset-2 ring-offset-ov-card" : ""
               } ${dragOver ? "ring-2 ring-ov-accent" : ""}`}
             >
               {occupied ? (node.overall ?? "–") : <span className="text-[10px] text-ov-muted">{node.position}</span>}
               {node.mastery !== "base" && (
-                <span className="absolute -right-1.5 -top-1.5 rounded-full border border-ov-control bg-black px-1 text-[9px] font-bold text-ov-muted">
+                <span className="absolute -right-1.5 -top-1.5 rounded-full border border-ov-control bg-ov-bg px-1 text-[9px] font-bold text-ov-muted">
                   {node.mastery}
                 </span>
               )}

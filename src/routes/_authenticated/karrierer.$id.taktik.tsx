@@ -3,8 +3,7 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, Download, MoreHorizontal, Shield, Target, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, ChevronDown, Copy, Download, MoreHorizontal } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -27,7 +26,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { PitchView, type PitchNode } from "@/components/tactics/pitch-view";
-import { PlayerAvatar } from "@/components/player-avatar";
 import { careerDataQuery } from "@/lib/career-queries";
 import { deleteTactic, getTactic, listTactics, saveTactic } from "@/lib/tactics.functions";
 import { buildSquad, seasonStartYear, sortedSeasons, type SquadRow } from "@/lib/squad";
@@ -462,21 +460,27 @@ function TacticsPage() {
     ...PRIORITY.filter((n) => FORMATIONS.some((f) => f.name === n)),
     ...FORMATIONS.map((f) => f.name).filter((n) => !PRIORITY.includes(n)),
   ];
-  const CARD = "rounded-2xl border border-ov-border bg-ov-card p-5";
+  const LABEL = "text-[13px] text-ov-muted";
+  const CONTROL = "h-11 rounded-xl border-ov-line bg-ov-card text-[15px] shadow-none";
   const SECONDARY =
-    "inline-flex h-10 items-center justify-center rounded-[10px] border border-ov-control px-3 text-sm text-ov-text transition hover:bg-[#111] disabled:opacity-40";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-40";
   const PRIMARY =
-    "inline-flex h-10 items-center justify-center rounded-[10px] bg-ov-accent px-4 text-sm font-semibold text-black transition hover:opacity-90 disabled:opacity-50";
+    "inline-flex min-h-11 items-center justify-center rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg transition-opacity duration-200 hover:opacity-90 disabled:opacity-50";
+  const SLIM_ROW =
+    "overview-row flex min-h-14 w-full items-center justify-between gap-4 border-b border-ov-line py-3 text-left text-[15px]";
+  const TAB =
+    "relative min-h-11 flex-none rounded-none border-0 bg-transparent px-0 text-[15px] font-normal text-ov-muted shadow-none transition-colors duration-200 hover:text-ov-text data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ov-text data-[state=active]:shadow-none after:absolute after:inset-x-0 after:bottom-0 after:hidden after:h-0.5 after:rounded-t-full after:bg-ov-accent data-[state=active]:after:block";
+  const TAB_LIST = "flex h-auto w-full justify-start gap-7 overflow-x-auto rounded-none border-b border-ov-line bg-transparent p-0";
 
   return (
-    <div className="space-y-6 font-body text-ov-text">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">Tactics</h1>
-          <p className="mt-1 text-sm text-ov-muted">{lineupSubtitle}</p>
+    <div className="space-y-10 text-ov-text">
+      <section aria-labelledby="tactics-heading" className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+        <div className="min-w-0">
+          <h2 id="tactics-heading" className={LABEL}>Tactics</h2>
+          <p className="mt-2 text-[15px]">{lineupSubtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-ov-muted">Formation</span>
+        <div>
+          <p className={`mb-1.5 ${LABEL}`}>Formation</p>
           <Select
             value={formation}
             onValueChange={(value) => {
@@ -485,10 +489,10 @@ function TacticsPage() {
               setActiveSlot(null);
             }}
           >
-            <SelectTrigger className="h-10 w-36 rounded-[10px] border-ov-border bg-ov-card" aria-label="Select formation">
+            <SelectTrigger className={`${CONTROL} w-32`} aria-label="Select formation">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="border-ov-border bg-ov-card">
+            <SelectContent>
               {formationOptions.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -497,241 +501,262 @@ function TacticsPage() {
             </SelectContent>
           </Select>
         </div>
-      </div>
+      </section>
 
       {rows.length === 0 && (
-        <div className={`${CARD} text-sm text-ov-muted`}>
+        <p className="text-[15px] text-ov-muted">
           Import your squad first, then you can place the players on the pitch.
-        </div>
+        </p>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <section className={CARD}>
-          <PitchView
-            nodes={pitchNodes}
-            selectedId={activeSlot}
-            onSelect={(slotId) => {
-              setActiveSlot(slotId);
-                          }}
-            onDropOnSlot={handleDropOnSlot}
-          />
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-ov-muted">
-            <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-full border-2 border-ov-accent" /> Top rated
-            </span>
-            <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-full border-2 border-ov-warn" /> Weak spot
-            </span>
-            <span className="flex items-center gap-1.5">
-              <i className="h-2.5 w-2.5 rounded-full border-2 border-[#3a3a3a]" /> Normal
-            </span>
-            <span className="ml-auto">Click or drag a slot to edit</span>
-          </div>
-        </section>
-
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-ov-border bg-ov-card">
-            <h3 className="px-5 pb-3 pt-5 font-tight text-base font-semibold tracking-[-0.03em]">Depth chart</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-sm">
-                <thead>
-                  <tr className="border-y border-ov-line text-xs text-ov-muted">
-                    <th className="px-5 py-2.5 text-left font-medium">Pos</th>
-                    <th className="px-2 py-2.5 text-left font-medium">Starter</th>
-                    <th className="px-2 py-2.5 text-right font-medium">OVR</th>
-                    <th className="px-5 py-2.5 text-right font-medium">Backups</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {depthRows.map((d) => (
-                    <tr
-                      key={d.slot.id}
-                      onClick={() => {
-                        setActiveSlot(d.slot.id);
-                                              }}
-                      className="cursor-pointer border-t border-[#141414] first:border-0 hover:bg-[#111]"
-                    >
-                      <td className="px-5 py-2.5">
-                        <span className="rounded-md border border-ov-control px-1.5 py-0.5 text-[11px] text-ov-muted">
-                          {d.slot.position}
-                        </span>
-                      </td>
-                      <td className="px-2 py-2.5">{d.row?.player.name ?? <span className="text-ov-muted">Empty</span>}</td>
-                      <td
-                        className={`px-2 py-2.5 text-right font-tight font-semibold tabular-nums ${
-                          d.ovr !== null && d.ovr === topXiOvr ? "text-ov-accent" : ""
-                        }`}
-                      >
-                        {d.ovr ?? "–"}
-                      </td>
-                      <td className="px-5 py-2.5 text-right tabular-nums text-ov-muted">
-                        <span className="inline-flex items-center gap-2">
-                          {d.backups === 0 && <span className="h-1.5 w-1.5 rounded-full bg-ov-warn" />}
-                          {d.backups}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className={CARD}>
-            <h2 className="font-tight text-lg font-semibold">
-              {squadNeed ? `${squadNeed.label} is your biggest need` : NO_URGENT_NEEDS}
-            </h2>
-            <p className="mt-1.5 text-sm text-ov-muted">
-              {squadNeed
-                ? `${needCoverText(squadNeed)}. ${squadNeed.reason}`
-                : "Every key position is covered at the club's level."}
-            </p>
-          </section>
-          {recTarget && recLine && (
-            <section className={CARD}>
-              <p className="font-tight text-lg font-semibold tracking-[-0.03em]">
-                Weakest position in this lineup: {recTarget.slot.position}
-              </p>
-              <p className="mt-1.5 text-sm text-ov-muted">
-                {recTarget.backups === 0
-                  ? `No backup for ${recTarget.slot.position} on the bench — an injury leaves a hole in the XI.`
-                  : `${recTarget.row?.player.name} at ${recTarget.slot.position} (${recTarget.ovr ?? "–"} OVR) is among the weakest in your XI, with ${recTarget.backups} backup${recTarget.backups === 1 ? "" : "s"}.`}
-              </p>
-              <Link
-                to="/karrierer/$id/marked"
-                params={{ id }}
-                search={{ position: recTarget.slot.position } as never}
-                className={`${PRIMARY} mt-4`}
-              >
-                Find {recLine.short}
-              </Link>
-            </section>
-          )}
+      {/* 1. Pitch */}
+      <section aria-label="Pitch" className="mx-auto w-full max-w-[560px]">
+        <PitchView
+          nodes={pitchNodes}
+          selectedId={activeSlot}
+          onSelect={(slotId) => {
+            setActiveSlot(slotId);
+          }}
+          onDropOnSlot={handleDropOnSlot}
+        />
+        <div className={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 ${LABEL}`}>
+          <span className="flex items-center gap-1.5">
+            <i className="h-2.5 w-2.5 rounded-full border-2 border-ov-text" /> Top rated
+          </span>
+          <span className="flex items-center gap-1.5">
+            <i className="h-2.5 w-2.5 rounded-full border-2 border-ov-warn" /> Weak spot
+          </span>
+          <span className="ml-auto">Tap or drag a position to edit</span>
         </div>
-      </div>
+      </section>
 
-      {/* Saved tactics */}
-      <div className={`${CARD} flex flex-wrap items-center gap-2`}>
-        <Select value={tacticName} onValueChange={setTacticName}>
-          <SelectTrigger className="h-10 w-44 rounded-[10px] border-ov-border bg-ov-bg" aria-label="Select tactic">
-            <SelectValue placeholder="Standard" />
-          </SelectTrigger>
-          <SelectContent className="border-ov-border bg-ov-card">
-            {(tacticList.length > 0 ? tacticList.map((item) => item.name) : [tacticName]).map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-ov-control text-ov-text transition hover:bg-[#111]"
-            aria-label="Tactic actions"
+      {/* 2. Suggest lineup and Save tactics */}
+      <section aria-label="Lineup actions" className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className={SECONDARY} onClick={autoFill} disabled={rows.length === 0}>
+            Suggest lineup
+          </button>
+          <button
+            type="button"
+            className={PRIMARY}
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending}
           >
-            <MoreHorizontal className="h-4 w-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="border-ov-border bg-ov-card text-ov-text">
-            <DropdownMenuItem
-              className="focus:bg-[#161616]"
-              onSelect={() => {
-                setNewName("");
-                setNameDialog("new");
-              }}
+            {saveMutation.isPending ? "Saving…" : "Save tactics"}
+          </button>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <Select value={tacticName} onValueChange={setTacticName}>
+            <SelectTrigger className={`${CONTROL} w-full`} aria-label="Select tactic">
+              <SelectValue placeholder="Standard" />
+            </SelectTrigger>
+            <SelectContent>
+              {(tacticList.length > 0 ? tacticList.map((item) => item.name) : [tacticName]).map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="inline-flex size-11 items-center justify-center rounded-xl border border-ov-line text-ov-text transition-colors duration-200 hover:bg-ov-card"
+              aria-label="Tactic actions"
             >
-              Save as new
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="focus:bg-[#161616]"
-              disabled={!activeTactic}
-              onSelect={() => {
-                setRenameName(tacticName);
-                setNameDialog("rename");
-              }}
-            >
-              Rename
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-ov-line" />
-            <DropdownMenuItem
-              className="text-ov-danger focus:bg-[#1c0f0f] focus:text-ov-danger"
-              disabled={!activeTactic || tacticList.length <= 1 || deleteMutation.isPending}
-              onSelect={() => deleteMutation.mutate()}
-            >
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <button type="button" className={SECONDARY} onClick={autoFill} disabled={rows.length === 0}>
-          Suggest lineup
-        </button>
-        <button
-          type="button"
-          className={`${PRIMARY} ml-auto`}
-          onClick={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending}
-        >
-          {saveMutation.isPending ? "Saving…" : "Save tactics"}
-        </button>
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  setNewName("");
+                  setNameDialog("new");
+                }}
+              >
+                Save as new
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!activeTactic}
+                onSelect={() => {
+                  setRenameName(tacticName);
+                  setNameDialog("rename");
+                }}
+              >
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-ov-danger focus:text-ov-danger"
+                disabled={!activeTactic || tacticList.length <= 1 || deleteMutation.isPending}
+                onSelect={() => deleteMutation.mutate()}
+              >
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
         {nameDialog !== "none" && (
-          <div className="flex w-full flex-wrap items-center gap-2 border-t border-ov-line pt-3">
-            <span className="text-sm text-ov-muted">
+          <div className="space-y-2 pt-2">
+            <label htmlFor="tactic-name" className={`block ${LABEL}`}>
               {nameDialog === "new" ? "Name for the new tactic" : "New name for this tactic"}
-            </span>
-            <Input
-              autoFocus
-              value={nameDialog === "new" ? newName : renameName}
-              onChange={(event) =>
-                nameDialog === "new" ? setNewName(event.target.value) : setRenameName(event.target.value)
-              }
-              placeholder="e.g. Home – high press"
-              className="h-10 w-56 rounded-[10px] border-ov-border bg-ov-bg"
-            />
-            <button
-              type="button"
-              className={PRIMARY}
-              onClick={() => {
-                const value = (nameDialog === "new" ? newName : renameName).trim();
-                if (!value) {
-                  toast.error("Enter a name");
-                  return;
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                id="tactic-name"
+                autoFocus
+                value={nameDialog === "new" ? newName : renameName}
+                onChange={(event) =>
+                  nameDialog === "new" ? setNewName(event.target.value) : setRenameName(event.target.value)
                 }
-                if (nameDialog === "new") saveAsMutation.mutate(value);
-                else renameMutation.mutate(value);
-              }}
-              disabled={saveAsMutation.isPending || renameMutation.isPending}
-            >
-              {nameDialog === "new" ? "Save" : "Rename"}
-            </button>
-            <button type="button" className={SECONDARY} onClick={() => setNameDialog("none")}>
-              Cancel
-            </button>
+                placeholder="e.g. Home – high press"
+                className={`${CONTROL} min-w-0 flex-1`}
+              />
+              <button
+                type="button"
+                className={SECONDARY}
+                onClick={() => {
+                  const value = (nameDialog === "new" ? newName : renameName).trim();
+                  if (!value) {
+                    toast.error("Enter a name");
+                    return;
+                  }
+                  if (nameDialog === "new") saveAsMutation.mutate(value);
+                  else renameMutation.mutate(value);
+                }}
+                disabled={saveAsMutation.isPending || renameMutation.isPending}
+              >
+                {nameDialog === "new" ? "Save" : "Rename"}
+              </button>
+              <button type="button" className={`${SECONDARY} border-transparent text-ov-muted`} onClick={() => setNameDialog("none")}>
+                Cancel
+              </button>
+            </div>
           </div>
         )}
-      </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="space-y-6 lg:col-span-7">
-          <div className={CARD}>
-            <h3 className="font-tight text-base font-semibold tracking-[-0.03em]">Team overview</h3>
-            <div className="mt-4 grid grid-cols-3 gap-3">
+        {suggestion && (
+          <div className="space-y-2 pt-4">
+            <div className="flex items-start justify-between gap-4">
+              <p className="text-[15px]">
+                Recommended starting XI ({shape.name})
+                <span className={`mt-1 block ${LABEL}`}>Your strongest lineup based on the current squad.</span>
+              </p>
+              <button type="button" className={`${SECONDARY} border-transparent text-ov-muted`} onClick={() => setSuggestion(null)}>
+                Hide
+              </button>
+            </div>
+            <p className={LABEL}>
+              Total OVR {suggestion.totalOvr} · Avg OVR {suggestion.avgOvr ?? "–"} · Natural {suggestion.naturalCount} · Secondary {suggestion.okCount} · Out of position {suggestion.outCount}
+            </p>
+            {suggestion.reasons.length > 0 && (
+              <ul className={`space-y-1 ${LABEL}`}>
+                {suggestion.reasons.map((reason) => (
+                  <li key={reason} className="flex items-start gap-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
+                    {reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 3. One line for the weakest position, then the collapsed sections. */}
+      <section aria-label="Lineup details">
+        {recTarget && recLine && (
+          <Link
+            to="/karrierer/$id/marked"
+            params={{ id }}
+            search={{ position: recTarget.slot.position } as never}
+            aria-label={`Weakest position in this lineup: ${recTarget.slot.position}. Find ${recLine.short}`}
+            title={
+              recTarget.backups === 0
+                ? `No backup for ${recTarget.slot.position} on the bench — an injury leaves a hole in the XI.`
+                : `${recTarget.row?.player.name} at ${recTarget.slot.position} (${recTarget.ovr ?? "–"} OVR) is among the weakest in your XI, with ${recTarget.backups} backup${recTarget.backups === 1 ? "" : "s"}.`
+            }
+            className={`${SLIM_ROW} border-t`}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
+              <span className="min-w-0">
+                Weakest position: {recTarget.slot.position} · {recTarget.row?.player.name} {recTarget.ovr ?? "–"} OVR,{" "}
+                {recTarget.backups === 0 ? "no backup" : `${recTarget.backups} backup${recTarget.backups === 1 ? "" : "s"}`}
+              </span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
+          </Link>
+        )}
+
+        <details className={`ov-section ${recTarget && recLine ? "" : "border-t border-ov-line"}`}>
+          <summary>Depth chart <ChevronDown className="ov-chevron size-4" aria-hidden /></summary>
+          <div className="overflow-x-auto pb-6">
+            <table className="w-full min-w-[320px] text-[15px]">
+              <thead>
+                <tr className={`border-b border-ov-line ${LABEL}`}>
+                  <th className="py-2.5 pr-3 text-left font-normal">Pos</th>
+                  <th className="px-2 py-2.5 text-left font-normal">Starter</th>
+                  <th className="px-2 py-2.5 text-right font-normal">OVR</th>
+                  <th className="py-2.5 pl-3 text-right font-normal">Backups</th>
+                </tr>
+              </thead>
+              <tbody>
+                {depthRows.map((d) => (
+                  <tr
+                    key={d.slot.id}
+                    onClick={() => {
+                      setActiveSlot(d.slot.id);
+                    }}
+                    className="cursor-pointer border-b border-ov-line transition-colors duration-200 hover:bg-ov-card"
+                  >
+                    <td className="py-3 pr-3 text-[13px] text-ov-muted">{d.slot.position}</td>
+                    <td className="px-2 py-3">
+                      <button type="button" className="min-h-11 text-left" onClick={() => setActiveSlot(d.slot.id)}>
+                        {d.row?.player.name ?? <span className="text-ov-muted">Empty</span>}
+                      </button>
+                    </td>
+                    <td className="px-2 py-3 text-right tabular-nums">{d.ovr ?? "–"}</td>
+                    <td className="py-3 pl-3 text-right tabular-nums text-ov-muted">
+                      <span className="inline-flex items-center gap-2">
+                        {d.backups === 0 && <span className="h-1.5 w-1.5 rounded-full bg-ov-warn" aria-hidden />}
+                        {d.backups}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <details className="ov-section">
+          <summary>Team overview <ChevronDown className="ov-chevron size-4" aria-hidden /></summary>
+          <div className="space-y-6 pb-6">
+            <p className="text-[15px]">
+              {squadNeed ? `${squadNeed.label} is your biggest need` : NO_URGENT_NEEDS}
+              <span className={`mt-1 block ${LABEL}`}>
+                {squadNeed
+                  ? `${needCoverText(squadNeed)}. ${squadNeed.reason}`
+                  : "Every key position is covered at the club's level."}
+              </span>
+            </p>
+            <dl className="grid grid-cols-3 gap-x-6 gap-y-4">
               {(
                 [
-                  ["DEFENCE", lineAverages.defense],
-                  ["MIDFIELD", lineAverages.midfield],
-                  ["ATTACK", lineAverages.attack],
+                  ["Defence", lineAverages.defense],
+                  ["Midfield", lineAverages.midfield],
+                  ["Attack", lineAverages.attack],
                 ] as const
               ).map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-ov-border bg-ov-bg px-3 py-3 text-center">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ov-muted">{label}</p>
-                  <p className="font-tight text-3xl font-bold tracking-[-0.03em]">
+                <div key={label}>
+                  <dt className={LABEL}>{label}</dt>
+                  <dd className="mt-1 text-[32px] font-light leading-none tracking-[-0.03em] tabular-nums">
                     {typeof value === "number" ? Math.round(value) : "–"}
-                  </p>
+                  </dd>
                 </div>
               ))}
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            </dl>
+            <dl className="grid grid-cols-3 gap-x-6 gap-y-4 sm:grid-cols-5">
               {(
                 [
                   ["GK", lineAverages.gk],
@@ -741,51 +766,60 @@ function TacticsPage() {
                   ["Out of pos.", outOfPosition],
                 ] as const
               ).map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-ov-border bg-ov-bg px-3 py-2 text-center">
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-ov-muted">{label}</p>
-                  <p className="font-tight text-xl font-semibold">{value ?? "–"}</p>
+                <div key={label}>
+                  <dt className={LABEL}>{label}</dt>
+                  <dd className="mt-1 text-[15px] tabular-nums">{value ?? "–"}</dd>
                 </div>
               ))}
-            </div>
-            {emptySlots > 0 && <p className="mt-3 text-xs text-ov-muted">{emptySlots} empty slot(s)</p>}
+            </dl>
+            {emptySlots > 0 && <p className={LABEL}>{emptySlots} empty slot(s)</p>}
             {hints.length > 0 && (
-              <ul className="mt-4 space-y-1.5 border-t border-ov-line pt-3 text-xs text-ov-muted">
+              <ul>
                 {hints.map((hint) => (
-                  <li key={hint.slotId} className="flex items-start gap-2">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ov-warn" />
+                  <li key={hint.slotId}>
                     <button
                       type="button"
                       onClick={() => {
                         setActiveSlot(hint.slotId);
-                                              }}
-                      className="text-left hover:text-ov-text hover:underline"
+                      }}
+                      className={`${SLIM_ROW} text-[13px] text-ov-muted`}
                     >
-                      {hint.text}
+                      <span className="flex items-start gap-3">
+                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
+                        {hint.text}
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
+        </details>
 
-          <div
-            className="rounded-2xl border border-ov-border bg-ov-card p-4"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={handleDropOnBench}
-          >
-            <h3 className="text-sm font-semibold text-ov-text">Bench and rest of squad</h3>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+        <details
+          className="ov-section"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={handleDropOnBench}
+        >
+          <summary>
+            <span>Bench <span className="text-ov-muted">· {bench.length}</span></span>
+            <ChevronDown className="ov-chevron size-4" aria-hidden />
+          </summary>
+          <div className="space-y-3 pb-6">
+            <p className={LABEL}>Bench and rest of squad. Drag a player onto the pitch, or tap a position to choose from this list.</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <Input
                 value={benchSearch}
                 onChange={(event) => setBenchSearch(event.target.value)}
                 placeholder="Search players…"
-                className="h-9 border-ov-border bg-ov-bg"
+                aria-label="Search bench"
+                className={CONTROL}
               />
               <Select value={benchSort} onValueChange={(value) => setBenchSort(value as typeof benchSort)}>
-                <SelectTrigger className="h-9 w-full border-ov-border bg-ov-bg sm:w-48">
+                <SelectTrigger className={`${CONTROL} w-full sm:w-56`} aria-label="Sort bench">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="border-ov-border bg-ov-bg">
+                <SelectContent>
                   <SelectItem value="ovr">OVR (highest first)</SelectItem>
                   <SelectItem value="age">Age (youngest first)</SelectItem>
                   <SelectItem value="position">Position (A–Z)</SelectItem>
@@ -793,7 +827,7 @@ function TacticsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto text-sm">
+            <ul className="max-h-96 overflow-y-auto text-[15px]">
               {visibleBench.map((row) => (
                 <li
                   key={row.player.id}
@@ -805,85 +839,51 @@ function TacticsPage() {
                     );
                     event.dataTransfer.effectAllowed = "move";
                   }}
-                  className="flex cursor-grab items-center justify-between gap-2 text-ov-text active:cursor-grabbing"
+                  className="flex min-h-14 cursor-grab items-center justify-between gap-3 border-b border-ov-line py-2 active:cursor-grabbing"
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <PlayerAvatar name={row.player.name} src={row.fc?.face_url} size="sm" />
-                    <span className="truncate">{row.player.name}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate">{row.player.name}</span>
+                    <span className={`block ${LABEL}`}>{row.position ?? "Position not set"}</span>
                   </span>
-                  <span className="shrink-0 text-ov-muted">
-                    {row.position ?? "–"} · {row.current?.overall ?? "–"}
-                  </span>
+                  <span className="shrink-0 tabular-nums">{row.current?.overall ?? "–"}</span>
                 </li>
               ))}
               {bench.length === 0 && (
-                <li className="text-ov-muted">All players are in the starting lineup.</li>
+                <li className="py-4 text-ov-muted">All players are in the starting lineup.</li>
               )}
               {bench.length > 0 && visibleBench.length === 0 && (
-                <li className="text-ov-muted">No players match your search.</li>
+                <li className="py-4 text-ov-muted">No players match your search.</li>
               )}
             </ul>
           </div>
+        </details>
 
-          {suggestion && (
-
-
-            <div className={`${CARD} space-y-3`}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-tight text-base font-semibold">Recommended starting XI ({shape.name})</h3>
-                  <p className="text-xs text-ov-muted">Your strongest lineup based on the current squad.</p>
-                </div>
-                <button type="button" className={SECONDARY} onClick={() => setSuggestion(null)}>
-                  Hide
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-4 text-xs text-ov-muted">
-                <span>Total OVR: <strong className="text-ov-text">{suggestion.totalOvr}</strong></span>
-                <span>Avg OVR: <strong className="text-ov-text">{suggestion.avgOvr ?? "–"}</strong></span>
-                <span>Natural: <strong className="text-ov-text">{suggestion.naturalCount}</strong></span>
-                <span>Secondary: <strong className="text-ov-text">{suggestion.okCount}</strong></span>
-                <span>Out of position: <strong className="text-ov-text">{suggestion.outCount}</strong></span>
-              </div>
-              {suggestion.reasons.length > 0 && (
-                <ul className="space-y-1 border-t border-ov-line pt-3 text-xs text-ov-muted">
-                  {suggestion.reasons.map((reason) => (
-                    <li key={reason} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ov-warn" />
-                      {reason}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className="space-y-6 lg:col-span-5">
-          <div className="rounded-2xl border border-ov-border bg-ov-card p-4">
+        <details className="ov-section">
+          <summary>Team tactics <ChevronDown className="ov-chevron size-4" aria-hidden /></summary>
+          <div className="pb-6">
             <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="grid w-full grid-cols-2 bg-ov-bg">
-                <TabsTrigger value="team">Team tactics</TabsTrigger>
-                <TabsTrigger value="export">Export</TabsTrigger>
+              <TabsList className={TAB_LIST}>
+                <TabsTrigger value="team" className={TAB}>Team tactics</TabsTrigger>
+                <TabsTrigger value="export" className={TAB}>Export</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="team" className="mt-4 space-y-4">
-
+              <TabsContent value="team" className="mt-6 space-y-6">
                 <Field label="Tactical Vision">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {TACTICAL_VISIONS.map((vision) => (
                       <button
                         key={vision.id}
                         type="button"
                         title={vision.description}
+                        aria-pressed={activeVision === vision.id}
                         onClick={() => {
                           setSettings(vision.settings);
                           setActiveVision(vision.id);
                         }}
-                        className={`rounded-full border border-ov-border bg-ov-bg px-3 py-1.5 text-xs font-medium transition-colors hover:border-ov-control ${
+                        className={`min-h-11 rounded-xl border px-4 text-[15px] transition-colors duration-200 ${
                           activeVision === vision.id
-                            ? "text-ov-text ring-1 ring-ov-accent"
-                            : "text-ov-text"
+                            ? "border-ov-text text-ov-text"
+                            : "border-ov-line text-ov-muted hover:text-ov-text"
                         }`}
                       >
                         {vision.label}
@@ -891,34 +891,32 @@ function TacticsPage() {
                     ))}
                   </div>
                   {activeVision ? (
-                    <p className="text-[11px] leading-snug text-ov-muted">
+                    <p className={LABEL}>
                       {TACTICAL_VISIONS.find((vision) => vision.id === activeVision)?.description}
                     </p>
                   ) : null}
                 </Field>
 
-
                 <Tabs defaultValue="attack">
-                  <TabsList className="w-full bg-ov-bg">
+                  <TabsList className={TAB_LIST}>
                     {TACTIC_SETTING_GROUPS.map((group) => (
-                      <TabsTrigger key={group.key} value={group.key} className="flex-1">
+                      <TabsTrigger key={group.key} value={group.key} className={TAB}>
                         {group.label}
                       </TabsTrigger>
                     ))}
                   </TabsList>
                   {TACTIC_SETTING_GROUPS.map((group) => (
-                    <TabsContent key={group.key} value={group.key} className="grid grid-cols-1 gap-x-5 gap-y-3 pt-3 lg:grid-cols-2">
+                    <TabsContent key={group.key} value={group.key} className="grid grid-cols-1 gap-x-6 gap-y-5 pt-5 sm:grid-cols-2">
                       {group.settings.map((item) =>
                         item.kind === "select" ? (
-                          <Field key={item.key} label={item.label} className="lg:col-span-2">
-
+                          <Field key={item.key} label={item.label} className="sm:col-span-2">
                             <Select
                               value={String(settings[item.key] ?? item.options[0]!)}
                               onValueChange={(value) =>
                                 setSettings((prev) => ({ ...prev, [item.key]: value }))
                               }
                             >
-                              <SelectTrigger className="border-ov-border bg-ov-bg" aria-label={item.label}>
+                              <SelectTrigger className={CONTROL} aria-label={item.label}>
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -932,7 +930,7 @@ function TacticsPage() {
                           </Field>
                         ) : (
                           <Field key={item.key} label={item.label}>
-                            <div className="flex items-center gap-3">
+                            <div className="flex min-h-11 items-center gap-3">
                               <Slider
                                 aria-label={item.label}
                                 min={item.min}
@@ -946,11 +944,11 @@ function TacticsPage() {
                                   }))
                                 }
                               />
-                              <span className="w-8 text-right text-sm font-semibold text-ov-text">
+                              <span className="w-8 text-right text-[15px] tabular-nums text-ov-text">
                                 {numValue(item.key, item.defaultValue)}
                               </span>
                             </div>
-                            <div className="flex justify-between text-[10px] text-ov-muted">
+                            <div className={`flex justify-between ${LABEL}`}>
                               <span>{item.minLabel}</span>
                               <span>{item.maxLabel}</span>
                             </div>
@@ -967,25 +965,21 @@ function TacticsPage() {
                     onChange={(event) => setNotes(event.target.value)}
                     placeholder="E.g. instructions for wingers, set-piece takers…"
                     rows={3}
-                    className="border-ov-border bg-ov-bg"
+                    className="rounded-xl border-ov-line bg-ov-card text-[15px] shadow-none"
                   />
                 </Field>
               </TabsContent>
 
-
-              <TabsContent value="export" className="mt-4 space-y-5">
+              <TabsContent value="export" className="mt-6 space-y-6">
                 <Field label="Your tactic code">
-                  <code className="block w-full break-all rounded-lg border border-ov-border bg-ov-bg px-3 py-2 font-mono text-xs text-ov-text">
+                  <code className="block w-full break-all rounded-xl border border-ov-line bg-ov-card px-3 py-3 font-mono text-[13px] text-ov-text">
                     {code}
                   </code>
                 </Field>
 
-                <Button
-                  className="w-full bg-ov-accent text-black hover:opacity-90 rounded-[10px]"
-                  onClick={copyCode}
-                >
-                  <Copy className="mr-2 h-4 w-4" /> Copy tactic code
-                </Button>
+                <button type="button" className={`${SECONDARY} w-full`} onClick={copyCode}>
+                  <Copy className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Copy tactic code
+                </button>
 
                 <Field label="Import tactic code">
                   <div className="flex gap-2">
@@ -993,32 +987,23 @@ function TacticsPage() {
                       value={importCode}
                       onChange={(event) => setImportCode(event.target.value)}
                       placeholder="fc26-…"
-                      className="border-ov-border bg-ov-bg"
+                      aria-label="Import tactic code"
+                      className={`${CONTROL} min-w-0 flex-1`}
                     />
-                    <Button
-                      variant="outline"
-                      className="border-ov-border bg-ov-bg"
-                      onClick={importTactic}
-                    >
-                      <Download className="mr-2 h-4 w-4" /> Import
-                    </Button>
+                    <button type="button" className={SECONDARY} onClick={importTactic}>
+                      <Download className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Import
+                    </button>
                   </div>
                 </Field>
 
-                <div className="rounded-xl border border-ov-border bg-ov-bg p-3 text-xs text-ov-muted">
-                  <p className="mb-2 font-medium text-ov-text">Summary</p>
-                  <ul className="space-y-1">
-                    <li>Formation: {formation}</li>
-                    <li>Filled slots: {filled}/11</li>
-                    <li>Roles with mastery: {masteryCount}/11</li>
-                  </ul>
-                </div>
+                <p className={LABEL}>
+                  Formation {formation} · Filled slots {filled}/11 · Roles with mastery {masteryCount}/11
+                </p>
               </TabsContent>
             </Tabs>
           </div>
-        </section>
-
-      </div>
+        </details>
+      </section>
 
       <Sheet
         open={!!activeSlotShape}
@@ -1030,14 +1015,14 @@ function TacticsPage() {
           side={isMobile ? "bottom" : "right"}
           className={
             isMobile
-              ? "flex max-h-[85vh] flex-col gap-0 rounded-t-2xl border-ov-border bg-ov-card p-0 text-ov-text"
-              : "flex w-full flex-col gap-0 border-ov-border bg-ov-card p-0 text-ov-text sm:max-w-[420px]"
+              ? "flex max-h-[85vh] flex-col gap-0 rounded-t-xl border-ov-line bg-ov-card p-0 text-ov-text"
+              : "flex w-full flex-col gap-0 border-ov-line bg-ov-card p-0 text-ov-text sm:max-w-[420px]"
           }
         >
-          {isMobile && <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-ov-muted/40" />}
+          {isMobile && <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ov-line" />}
           {activeSlotShape && (
             <>
-              <SheetHeader className="border-b border-ov-border px-5 py-4 text-left">
+              <SheetHeader className="border-b border-ov-line px-6 py-4 text-left">
                 <SheetTitle className="text-ov-text">
                   {activeSlotShape.position}
                   {(() => {
@@ -1045,36 +1030,40 @@ function TacticsPage() {
                     return r ? ` · ${r.player.name}${r.current?.overall != null ? ` (${r.current.overall})` : ""}` : " · Empty";
                   })()}
                 </SheetTitle>
-                <SheetDescription className="text-ov-muted">Choose player, role and focus.</SheetDescription>
+                <SheetDescription className="text-[13px] text-ov-muted">Choose player, role and focus.</SheetDescription>
               </SheetHeader>
-              <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-                <>
-                    <RoleEditor
-                      slotPosition={activeSlotShape.position}
-                      value={roles[activeSlotShape.id] ?? null}
-                      onRoleChange={(roleId) =>
-                        setSlotRole(activeSlotShape.id, activeSlotShape.position, roleId)
-                      }
-                      onFocusChange={(focus) => setSlotFocus(activeSlotShape.id, focus)}
-                      onMasteryChange={(mastery) => setSlotMastery(activeSlotShape.id, mastery)}
-                    />
-                    <SlotPicker
-                      slotPosition={activeSlotShape.position}
-                      rows={rows}
-                      usedIds={usedIds}
-                      selectedId={lineup[activeSlotShape.id] ?? null}
-                      onPick={(playerId) => assign(activeSlotShape.id, playerId)}
-                    />
-                  </>
+              <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
+                {/* The bench comes first here, so it is one tap away while editing a position. */}
+                <SlotPicker
+                  slotPosition={activeSlotShape.position}
+                  rows={rows}
+                  usedIds={usedIds}
+                  selectedId={lineup[activeSlotShape.id] ?? null}
+                  onPick={(playerId) => assign(activeSlotShape.id, playerId)}
+                />
+                <RoleEditor
+                  slotPosition={activeSlotShape.position}
+                  value={roles[activeSlotShape.id] ?? null}
+                  onRoleChange={(roleId) =>
+                    setSlotRole(activeSlotShape.id, activeSlotShape.position, roleId)
+                  }
+                  onFocusChange={(focus) => setSlotFocus(activeSlotShape.id, focus)}
+                  onMasteryChange={(mastery) => setSlotMastery(activeSlotShape.id, mastery)}
+                />
               </div>
-              <div className="border-t border-ov-border p-4" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
-                <Button className="w-full" onClick={() => setActiveSlot(null)}>Done</Button>
+              <div className="border-t border-ov-line p-4" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-ov-line text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-bg"
+                  onClick={() => setActiveSlot(null)}
+                >
+                  Done
+                </button>
               </div>
             </>
           )}
         </SheetContent>
       </Sheet>
-
     </div>
   );
 }
@@ -1089,9 +1078,8 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`space-y-1.5 ${className}`}>
-
-      <p className="text-xs font-semibold uppercase tracking-wider text-ov-muted">{label}</p>
+    <div className={`space-y-2 ${className}`}>
+      <p className="text-[13px] text-ov-muted">{label}</p>
       {children}
     </div>
   );
@@ -1119,47 +1107,43 @@ function SlotPicker({
   });
 
   return (
-    <div className="rounded-xl border border-ov-border bg-ov-bg p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-sm font-medium text-ov-text">Choose a player for {slotPosition}</p>
+    <div>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <p className="text-[13px] text-ov-muted">Choose a player for {slotPosition}</p>
         {selectedId && (
-          <Button variant="ghost" size="sm" onClick={() => onPick(null)}>
+          <button type="button" className="min-h-11 text-[15px] text-ov-muted transition-colors duration-200 hover:text-ov-text" onClick={() => onPick(null)}>
             Clear slot
-          </Button>
+          </button>
         )}
       </div>
-      <ul className="max-h-64 space-y-1 overflow-y-auto">
+      <ul className="max-h-72 overflow-y-auto border-t border-ov-line">
         {sorted.map((row) => {
           const fit = positionFit(slotPosition, row.position);
           return (
-            <li key={row.player.id}>
+            <li key={row.player.id} className="border-b border-ov-line">
               <button
                 type="button"
+                aria-pressed={row.player.id === selectedId}
                 onClick={() => onPick(row.player.id)}
-                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm text-ov-text hover:bg-ov-card ${
-                  row.player.id === selectedId ? "bg-[#141414]" : ""
+                className={`flex min-h-14 w-full items-center justify-between gap-3 px-2 py-2 text-left text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-bg ${
+                  row.player.id === selectedId ? "bg-ov-bg" : ""
                 }`}
               >
-                <span className="truncate">
-                  {row.player.name}
-                  {usedIds.has(row.player.id) && row.player.id !== selectedId && (
-                    <span className="ml-1 text-[11px] text-ov-muted">(in lineup)</span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-ov-muted">
-                  {row.position ?? "–"} · {row.current?.overall ?? "–"} ·{" "}
-                  <span
-                    className={
-                      fit === "natural"
-                        ? "text-ov-text"
-                        : fit === "ok"
-                          ? "text-ov-warn"
-                          : "text-ov-warn"
-                    }
-                  >
-                    {fit === "natural" ? "natural" : fit === "ok" ? "ok" : "out of pos."}
+                <span className="min-w-0">
+                  <span className="block truncate">
+                    {row.player.name}
+                    {usedIds.has(row.player.id) && row.player.id !== selectedId && (
+                      <span className="ml-1 text-[13px] text-ov-muted">(in lineup)</span>
+                    )}
+                  </span>
+                  <span className="block text-[13px] text-ov-muted">
+                    {row.position ?? "–"} ·{" "}
+                    <span className={fit === "natural" ? "" : "text-ov-warn"}>
+                      {fit === "natural" ? "natural" : fit === "ok" ? "ok" : "out of pos."}
+                    </span>
                   </span>
                 </span>
+                <span className="shrink-0 tabular-nums">{row.current?.overall ?? "–"}</span>
               </button>
             </li>
           );
@@ -1189,14 +1173,11 @@ function RoleEditor({
   const mastery = value?.mastery ?? "base";
 
   return (
-    <div className="space-y-4 rounded-xl border border-ov-border bg-ov-bg p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ov-muted">
-        Player role · {slotPosition}
-      </p>
+    <div className="space-y-6">
 
       <Field label="Role">
         <Select value={active.id} onValueChange={onRoleChange}>
-          <SelectTrigger className="border-ov-border bg-ov-card" aria-label="Select role">
+          <SelectTrigger className="h-11 rounded-xl border-ov-line bg-ov-bg text-[15px] shadow-none" aria-label="Select role">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1207,7 +1188,7 @@ function RoleEditor({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-ov-muted">{active.description}</p>
+        <p className="text-[13px] text-ov-muted">{active.description}</p>
       </Field>
 
       <Field label="Focus">
@@ -1221,10 +1202,9 @@ function RoleEditor({
                 type="button"
                 disabled={!enabled}
                 onClick={() => onFocusChange(focus)}
-                className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
-                  isActive
-                    ? "border-ov-text bg-[#1f1f1f] text-ov-text"
-                    : "border-ov-border bg-ov-card text-ov-text hover:border-ov-control"
+                aria-pressed={isActive}
+                className={`min-h-11 rounded-xl border px-2 text-[15px] transition-colors duration-200 ${
+                  isActive ? "border-ov-text text-ov-text" : "border-ov-line text-ov-muted hover:text-ov-text"
                 } ${enabled ? "" : "cursor-not-allowed opacity-35"}`}
               >
                 {focus}
@@ -1247,10 +1227,9 @@ function RoleEditor({
               key={id}
               type="button"
               onClick={() => onMasteryChange(id)}
-              className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
-                mastery === id
-                  ? "border-ov-text bg-[#1f1f1f] text-ov-text"
-                  : "border-ov-border bg-ov-card text-ov-text hover:border-ov-control"
+              aria-pressed={mastery === id}
+              className={`min-h-11 rounded-xl border px-2 text-[15px] transition-colors duration-200 ${
+                mastery === id ? "border-ov-text text-ov-text" : "border-ov-line text-ov-muted hover:text-ov-text"
               }`}
             >
               {label}

@@ -31,4 +31,6 @@
 ## Minimal premium redesign
 - [x] Redesign Overview only; keep removed sections accessible in Transfers and Squad.
 - [x] Compare before/after on iPhone and desktop; check navigation and accessibility.
-- [ ] Stage two: other pages, dialogs, dropdown menus and toast notifications (waiting for user approval of Overview).
+- [x] Overview approved as the design reference; "below club level" wording, league dot removed.
+- [x] Stage two: Squad, Tactics, Transfers, header, bottom navigation, dialogs, menus and notifications (waiting for user approval).
+- [ ] Stage three: Academy, Import, player profile, career list, Challenges and login (after approval of stage two).

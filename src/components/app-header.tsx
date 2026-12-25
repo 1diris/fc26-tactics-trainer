@@ -9,8 +9,7 @@ type Me = { name: string; email: string };
 function ActivePill({ count }: { count: number }) {
   return (
     <span
-      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-      style={{ background: "rgba(34,197,94,0.14)", color: "#22c55e" }}
+      className="rounded-full bg-ov-line px-2 py-0.5 text-[12px] text-ov-text"
     >
       {count} active
     </span>
@@ -67,8 +66,7 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
   const initial = (me?.name ?? "?").charAt(0).toUpperCase();
   const avatar = (
     <span
-      className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold"
-      style={{ background: "#1f1f23", color: "#fafafa" }}
+      className="flex h-8 w-8 items-center justify-center rounded-full bg-ov-line text-sm font-medium text-ov-text"
     >
       {initial}
     </span>
@@ -76,15 +74,14 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
 
   return (
     <header
-      className="relative z-40"
-      style={{ background: "#09090b", borderBottom: "1px solid #1f1f23", paddingTop: "env(safe-area-inset-top)" }}
+      className="ov-header relative z-40 border-b border-ov-line bg-ov-bg"
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="mx-auto flex h-[60px] max-w-6xl flex-nowrap items-center gap-3 px-4 md:h-16 md:px-5">
         <Link to="/karrierer" className="flex min-w-0 shrink-0 items-center gap-2.5">
           <BrandLogo size={28} className="h-7 w-7 shrink-0" />
           <span
-            className="truncate text-[19px] font-bold uppercase leading-none md:text-[21px]"
-            style={{ fontFamily: "'Barlow Condensed', sans-serif", letterSpacing: "0.04em", color: "#fafafa" }}
+            className="truncate text-[17px] font-semibold uppercase leading-none tracking-[0.04em] text-ov-text md:text-[18px]"
           >
             Career Chronicles
           </span>
@@ -93,41 +90,38 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
 
         {/* Desktop */}
         <div className="hidden shrink-0 items-center gap-4 md:flex">
-          <Link to="/challenges" className="flex items-center gap-2 text-sm font-medium" style={{ color: "#fafafa" }}>
-            <Trophy className="h-4 w-4" style={{ color: "#22c55e" }} />
+          <Link to="/challenges" className="flex min-h-11 items-center gap-2 text-[15px] text-ov-text">
+            <Trophy className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden />
             Challenges
             {active > 0 && <ActivePill count={active} />}
           </Link>
-          <span className="h-6 w-px" style={{ background: "#27272a" }} />
+          <span className="h-6 w-px bg-ov-line" />
           <div ref={wrapRef} className="relative">
             <button
               type="button"
               aria-label="Account"
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
-              className="flex items-center gap-1.5 rounded-full p-0.5 pr-2"
-              style={{ border: "1px solid #27272a", color: "#a1a1aa" }}
+              className="flex min-h-11 items-center gap-1.5 rounded-full border border-ov-line p-0.5 pr-2 text-ov-muted"
             >
               {avatar}
               <ChevronDown className="h-4 w-4" />
             </button>
             {open && (
               <div
-                className="absolute right-0 top-full mt-2 w-[260px] overflow-hidden p-1.5 shadow-2xl"
-                style={{ background: "#111113", border: "1px solid #27272a", borderRadius: 14 }}
+                className="absolute right-0 top-full mt-2 w-[260px] overflow-hidden rounded-xl border border-ov-line bg-ov-card p-1.5"
               >
                 <div className="px-3 py-2.5">
-                  <div className="truncate text-sm font-semibold" style={{ color: "#fafafa" }}>{me?.name}</div>
-                  <div className="truncate text-xs" style={{ color: "#a1a1aa" }}>{me?.email}</div>
+                  <div className="truncate text-[15px] font-medium text-ov-text">{me?.name}</div>
+                  <div className="truncate text-[13px] text-ov-muted">{me?.email}</div>
                 </div>
-                <div className="my-1 h-px" style={{ background: "#27272a" }} />
+                <div className="my-1 h-px bg-ov-line" />
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-sm hover:bg-white/5"
-                  style={{ color: "#fafafa" }}
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-line"
                 >
-                  <LogOut className="h-4 w-4" /> Log out
+                  <LogOut className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Log out
                 </button>
               </div>
             )}
@@ -137,9 +131,9 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
         {/* Mobile */}
         <div className="flex shrink-0 items-center gap-1 md:hidden">
           <Link to="/challenges" aria-label="Challenges" className="relative flex h-11 w-11 items-center justify-center rounded-full">
-            <Trophy className="h-5 w-5" style={{ color: "#22c55e" }} />
+            <Trophy className="h-5 w-5 text-ov-muted" strokeWidth={1.75} aria-hidden />
             {active > 0 && (
-              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full" style={{ background: "#22c55e", boxShadow: "0 0 0 2px #09090b" }} />
+              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-ov-text ring-2 ring-ov-bg" />
             )}
           </Link>
           <button
@@ -149,7 +143,7 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
             onClick={() => setOpen((o) => !o)}
             className="flex h-11 w-11 items-center justify-center rounded-full"
           >
-            <span className="rounded-full" style={{ border: "1px solid #27272a" }}>{avatar}</span>
+            <span className="rounded-full border border-ov-line">{avatar}</span>
           </button>
         </div>
       </div>
@@ -157,28 +151,26 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
       {open && (
         <div className="md:hidden">
           <div className="fixed inset-0 top-0 z-[-1] bg-black/60" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 top-full p-2" style={{ background: "#111113", borderBottom: "1px solid #27272a" }}>
+          <div className="absolute inset-x-0 top-full border-b border-ov-line bg-ov-card p-2">
             <div className="px-3 py-3">
-              <div className="truncate text-sm font-semibold" style={{ color: "#fafafa" }}>{me?.name}</div>
-              <div className="truncate text-xs" style={{ color: "#a1a1aa" }}>{me?.email}</div>
+              <div className="truncate text-[15px] font-medium text-ov-text">{me?.name}</div>
+              <div className="truncate text-[13px] text-ov-muted">{me?.email}</div>
             </div>
-            <div className="my-1 h-px" style={{ background: "#27272a" }} />
+            <div className="my-1 h-px bg-ov-line" />
             <Link
               to="/challenges"
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm"
-              style={{ color: "#fafafa" }}
+              className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-[15px] text-ov-text"
             >
-              <Trophy className="h-4 w-4" style={{ color: "#22c55e" }} /> Challenges
+              <Trophy className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Challenges
               {active > 0 && <ActivePill count={active} />}
             </Link>
             <button
               type="button"
               onClick={() => void signOut()}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-sm"
-              style={{ color: "#fafafa" }}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-[15px] text-ov-text"
             >
-              <LogOut className="h-4 w-4" /> Log out
+              <LogOut className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Log out
             </button>
           </div>
         </div>

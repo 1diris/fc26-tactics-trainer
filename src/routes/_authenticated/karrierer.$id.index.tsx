@@ -73,7 +73,7 @@ function CareerOverview() {
         <h2 id="overview-attention" className="mb-2 text-[13px] text-ov-muted">Needs attention</h2>
         {attentionNeeds.map((need) => {
           const detail = need.naturalCount === 0 ? "No natural player" : need.gap > 0
-            ? `${need.bestOverall ?? "–"} OVR, ${need.gap} below level`
+            ? `${need.bestOverall ?? "–"} OVR, ${need.gap} below club level`
             : need.bestExpiring ? "Best player's contract expiring" : "No natural backup";
           return (
             <Link key={need.position} to="/karrierer/$id/marked" params={{ id }} search={{ position: need.position }} className={attentionClass}>

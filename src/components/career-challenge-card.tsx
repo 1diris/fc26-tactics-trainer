@@ -75,7 +75,7 @@ export function CareerChallengeCard({ careerId, club, seasonIndex, compact = fal
       {!compact && <div className="flex items-center gap-3"><Trophy className="size-5 text-ov-accent" /><div><h2 className="font-body text-[15px] font-semibold">Challenge</h2><p className="text-sm text-ov-muted">Add a challenge to track goals for this career.</p></div></div>}
       <button type="button" onClick={() => setOpen(true)} className={compact ? "overview-row inline-flex min-h-11 items-center gap-2 rounded-xl text-[15px] text-ov-muted" : "inline-flex h-11 items-center rounded-[10px] border border-ov-control px-4 text-sm font-medium"}>{compact && <Trophy className="size-4" aria-hidden />}Add challenge</button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className={compact ? "minimal-overview-dialog" : undefined}>
+        <DialogContent>
           <DialogHeader><DialogTitle>Add challenge</DialogTitle></DialogHeader>
           <div className="space-y-3">
             {challenges.map((c) => (
