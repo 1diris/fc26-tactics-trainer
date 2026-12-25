@@ -13,7 +13,7 @@ describe("squad consistency", () => {
   expect([result.lineup.lcm, result.lineup.rcm].sort()).toEqual(["Mainoo", "Santos"]);
   const selected = Object.values(result.lineup).filter(Boolean); expect(new Set(selected).size).toBe(selected.length);
  });
- test("OVR takes precedence over natural versus eligible related fit", () => {
+ test("a much stronger secondary-position player still starts", () => {
   const formation = { name: "test", slots: [{ id: "cm", position: "CM" }] };
   expect(suggestLineup(formation, [make("Jack", "CM", 63), make("Bruno", "CAM", 89)]).lineup.cm).toBe("Bruno");
  });

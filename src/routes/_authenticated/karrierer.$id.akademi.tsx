@@ -187,7 +187,7 @@ function AcademyPage() {
             Academy
           </h1>
           <p className="mt-1 text-sm text-ov-muted">
-            Players aged 21 and under · growth since last snapshot
+            Talents you have added
           </p>
         </div>
         <button
@@ -242,6 +242,24 @@ function AcademyPage() {
             </SelectContent>
           </Select>
         </div>
+        {!youth.isLoading && rows.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <p className="text-sm text-ov-muted">
+              {onlyRelease && allRows.length > 0
+                ? "No talents to get rid of right now."
+                : "No talents yet. Add your first academy talent."}
+            </p>
+            {allRows.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setAddOpen(true)}
+                className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-ov-accent px-4 text-sm font-semibold text-black hover:opacity-90"
+              >
+                <Plus className="h-4 w-4" /> Add talent
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
@@ -259,13 +277,6 @@ function AcademyPage() {
                 <tr>
                   <td colSpan={6} className="px-5 py-8 text-center text-ov-muted">
                     Loading talents…
-                  </td>
-                </tr>
-              )}
-              {!youth.isLoading && rows.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-ov-muted">
-                    No talents yet. Add your first academy talent.
                   </td>
                 </tr>
               )}
@@ -311,6 +322,7 @@ function AcademyPage() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       <p className="text-xs text-ov-muted">

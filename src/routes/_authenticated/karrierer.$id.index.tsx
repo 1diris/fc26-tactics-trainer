@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { BudgetDialog } from "@/components/budget-dialog";
 import { Button } from "@/components/ui/button";
 import { CareerChallengeCard } from "@/components/career-challenge-card";
 import { PlayerAvatar } from "@/components/player-avatar";
@@ -12,10 +13,11 @@ import {
   buildSquad,
   sortedSeasons,
   contractYear,
+  isContractExpiring,
   seasonStartYear,
   type SquadRow,
 } from "@/lib/squad";
-import { analyseSquadNeeds, biggestSquadNeed, needDetail } from "@/lib/squad-needs";
+import { analyseSquadNeeds, biggestSquadNeed, needDetail, needPosition } from "@/lib/squad-needs";
 import { POSITION_GROUPS, formatMoney, normalizePosition, displayPotential } from "@/lib/football";
 import {
   AlertTriangle,
@@ -175,6 +177,7 @@ function CareerOverview() {
   const { data } = useSuspenseQuery(careerDataQuery(id));
   const youth = useQuery(youthQuery(id));
   const targets = useQuery(targetsQuery(id));
+  const [budgetOpen, setBudgetOpen] = useState(false);
 
   const seasons = sortedSeasons(data.seasons);
   const activeSeason =
@@ -231,10 +234,7 @@ function CareerOverview() {
 
   const startYear = activeSeason ? seasonStartYear(activeSeason.label) : null;
   const expiring = rows
-    .filter((row) => {
-      const year = contractYear(row.current?.contract_until);
-      return startYear !== null && year !== null && year <= startYear + 1;
-    })
+    .filter((row) => isContractExpiring(row, startYear))
     .sort((a, b) => (b.current?.overall ?? 0) - (a.current?.overall ?? 0));
 
   const topPlayers = [...rows]
@@ -261,24 +261,24 @@ function CareerOverview() {
     if (!topNeed) {
       return "The squad is well covered in every key position. Use the transfer window to lower the average age or sell surplus players.";
     }
-    const natural = rows.filter((row) => row.position === topNeed.position);
+    const natural = rows.filter((row) => needPosition(row.position) === topNeed.position);
     const best = natural.sort((a, b) => (b.current?.overall ?? 0) - (a.current?.overall ?? 0))[0];
     const bestText = best
-      ? `${best.player.name} (${best.current?.overall ?? "–"} OVR) is your best ${topNeed.position}`
-      : `You have no natural ${topNeed.position}`;
+      ? `${best.player.name} (${best.current?.overall ?? "–"} OVR) is your best ${topNeed.label}`
+      : `You have no natural ${topNeed.label}`;
     const contract = best ? contractLeft(best, startYear) : null;
     const contractText =
       contract && contract !== "expired" && best?.current?.contract_until
         ? ` and the contract expires in ${contract.replace(/^0y /, "")}`
         : "";
-    return `${topNeed.position} is your biggest need. ${bestText}${contractText}. ${topNeed.reason}`;
+    return `${topNeed.label} is your biggest need. ${bestText}${contractText}. ${topNeed.reason}`;
   })();
 
   type Alert = {
     tone: "danger" | "warn" | "success";
     title: string;
     text: string;
-    action: { label: string; to: string; search?: Record<string, string> };
+    action: { label: string; to: string; search?: Record<string, string>; expiring?: boolean };
   };
 
   const alerts: Alert[] = [];
@@ -303,7 +303,7 @@ function CareerOverview() {
       tone: "warn",
       title: "Contract",
       text: `${expiring.length} ${expiring.length === 1 ? "player" : "players"} expiring soon`,
-      action: { label: "View players", to: "/karrierer/$id/trup" },
+      action: { label: "View players", to: "/karrierer/$id/trup", expiring: true },
     });
   }
   alerts.push({
@@ -372,6 +372,7 @@ function CareerOverview() {
 
   return (
     <div className="space-y-6 pb-24 font-body text-ov-text lg:pb-8">
+      <BudgetDialog careerId={id} budget={wishlistBudget} open={budgetOpen} onOpenChange={setBudgetOpen} />
       <section className="grid grid-cols-2 overflow-hidden rounded-2xl border border-ov-border bg-ov-card sm:grid-cols-3 xl:grid-cols-6">
         {stats.map((stat, index) => (
           <div
@@ -511,7 +512,12 @@ function CareerOverview() {
                       {alert.action.label}
                     </Link>
                   ) : (
-                    <Link to="/karrierer/$id/trup" params={{ id }} className={OUTLINE_BTN}>
+                    <Link
+                      to="/karrierer/$id/trup"
+                      params={{ id }}
+                      {...(alert.action.expiring ? { search: { contract: "expiring" as const } } : {})}
+                      className={OUTLINE_BTN}
+                    >
                       {alert.action.label}
                     </Link>
                   )}
@@ -574,7 +580,9 @@ function CareerOverview() {
                   {wishlistBudget != null && <> of {formatMoney(wishlistBudget)} budget</>}
                 </p>
                 {wishlistBudget == null && (
-                  <Link to="/karrierer/$id/marked" params={{ id }} search={{ budget: "set" }} className={OUTLINE_BTN}>Set budget</Link>
+                  <button type="button" onClick={() => setBudgetOpen(true)} className={OUTLINE_BTN}>
+                    Set budget
+                  </button>
                 )}
                 <Link
                   to="/karrierer/$id/marked"
@@ -674,7 +682,7 @@ function CareerOverview() {
           <Card>
             <SectionTitle
               action={
-                expiring.length > 6 ? <Link to="/karrierer/$id/trup" params={{ id }} className="text-sm text-ov-muted hover:text-ov-text">See all ({expiring.length})</Link> : null
+                expiring.length > 6 ? <Link to="/karrierer/$id/trup" params={{ id }} search={{ contract: "expiring" }} className="text-sm text-ov-muted hover:text-ov-text">See all ({expiring.length})</Link> : null
               }
             >
               Expiring Contracts

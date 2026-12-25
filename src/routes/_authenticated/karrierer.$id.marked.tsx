@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import React, { useMemo, useState } from "react";
 import { Star, StarOff, Search, Loader2, UserPlus } from "lucide-react";
-import { updateCareerSettings } from "@/lib/career.functions";
-import { contractYear, seasonStartYear } from "@/lib/squad";
+import { BudgetDialog } from "@/components/budget-dialog";
+import { isContractExpiring, seasonStartYear } from "@/lib/squad";
+import { budgetFilter, excludeSquadPlayers } from "@/lib/transfer-suggestions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,8 @@ import {
   PRIORITY_META,
   analyseSquadNeeds,
   clubLevel,
+  needCoverText,
+  needSearchPositions,
   squadAge,
   type PositionNeed,
 } from "@/lib/squad-needs";
@@ -161,7 +164,6 @@ function MarketPage() {
   const { position: searchPosition, budget: budgetAction } = Route.useSearch();
   const { data: career } = useSuspenseQuery(careerDataQuery(id));
   const queryClient = useQueryClient();
-  const updateCareerFn = useServerFn(updateCareerSettings);
 
   const [term, setTerm] = useState("");
   const [submittedTerm, setSubmittedTerm] = useState("");
@@ -312,7 +314,7 @@ function MarketPage() {
     resetPage();
     setPreset(null);
     setFocusPosition(need.position);
-    setPositions([need.position]);
+    setPositions(needSearchPositions(need.position));
     setMinOverall(String(need.suggestion.minOverall));
     setMaxOverall(String(need.suggestion.maxOverall));
     setMinPotential(need.suggestion.minPotential == null ? "" : String(need.suggestion.minPotential));
@@ -347,42 +349,53 @@ function MarketPage() {
   const shortlistPosition = focusPosition ?? topNeeds[0]?.position ?? null;
 
   // Suggestions: only the needed position or a closely related one.
-  const [suggestWithinBudget, setSuggestWithinBudget] = useState(true);
+  const [wantsWithinBudget, setWantsWithinBudget] = useState(true);
+  const withinBudget = budgetFilter(budget, wantsWithinBudget);
   const suggestPositions = useMemo(
     () =>
       shortlistPosition
-        ? POSITIONS.filter((p) => positionFit(shortlistPosition, p) !== "out").map(String)
+        ? POSITIONS.filter((p) =>
+            needSearchPositions(shortlistPosition).some((slot) => positionFit(slot, p) !== "out"),
+          ).map(String)
         : [],
     [shortlistPosition],
   );
   const suggestionFilters: MarketSearchInput = {
     positions: suggestPositions.length > 0 ? suggestPositions : undefined,
-    maxValue: suggestWithinBudget && budget != null && budget > 0 ? Math.round(budget) : undefined,
+    maxValue: withinBudget.maxValue ?? undefined,
     sort: "overall",
     page: 0,
   };
+  /** Who the club already owns, so they are never suggested back to it. */
+  const squadIdentities = useMemo(
+    () =>
+      squad.map((row) => ({
+        name: row.player.name,
+        age: row.current?.age ?? null,
+        fcPlayerId: row.player.fc_player_id ?? null,
+      })),
+    [squad],
+  );
   const suggestionResults = useQuery({
     ...marketSearchQuery(suggestionFilters),
     enabled: shortlistPosition != null,
   });
   const suggestions = useMemo(() => {
     if (!shortlistPosition) return [];
-    return (suggestionResults.data?.players ?? [])
+    const slots = needSearchPositions(shortlistPosition);
+    return excludeSquadPlayers(suggestionResults.data?.players ?? [], squadIdentities, seasons.length)
       .filter((player) =>
-        player.positions.some(
-          (p) => positionFit(shortlistPosition, normalizePosition(p) ?? p) !== "out",
+        player.positions.some((p) =>
+          slots.some((slot) => positionFit(slot, normalizePosition(p) ?? p) !== "out"),
         ),
       )
       .filter(
         (player) =>
-          !suggestWithinBudget ||
-          budget == null ||
-          budget <= 0 ||
-          Number(player.value_eur ?? 0) <= budget,
+          withinBudget.maxValue == null || Number(player.value_eur ?? 0) <= withinBudget.maxValue,
       )
       .sort((a, b) => fitScore(b, shortlistPosition) - fitScore(a, shortlistPosition));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestionResults.data, shortlistPosition, suggestWithinBudget, budget]);
+  }, [suggestionResults.data, shortlistPosition, withinBudget.maxValue, squadIdentities]);
 
   const updateTarget = useServerFn(updateTransferTarget);
   const editTarget = useMutation({
@@ -397,10 +410,7 @@ function MarketPage() {
   const seasonLabel = seasons.find((season) => season.id === activeSeasonId)?.label ?? null;
   const startYear = seasonLabel ? seasonStartYear(seasonLabel) : null;
   const expiring = squad
-    .filter((row) => {
-      const year = contractYear(row.current?.contract_until);
-      return startYear != null && year != null && year <= startYear + 1;
-    })
+    .filter((row) => isContractExpiring(row, startYear))
     .sort((a, b) => (b.current?.overall ?? 0) - (a.current?.overall ?? 0));
   const wageTotal = squad.reduce((sum, row) => sum + Number(row.current?.wage ?? 0), 0);
   const OUTLINE =
@@ -438,20 +448,11 @@ function MarketPage() {
     setPreset(null);
   }
 
-  const editBudget = async () => {
-    const raw = window.prompt(
-      "Transfer budget in euros",
-      budget != null ? String(Math.round(budget)) : "",
-    );
-    if (raw == null) return;
-    const next = raw.trim() === "" ? null : Number(raw.replace(/[^\d.]/g, ""));
-    if (next != null && !Number.isFinite(next)) return;
-    await updateCareerFn({ data: { careerId: id, transferBudget: next } });
-    void queryClient.invalidateQueries({ queryKey: ["career", id] });
-  };
+  const [budgetOpen, setBudgetOpen] = useState(budgetAction === "set");
 
   return (
     <div className="space-y-6 text-ov-text">
+      <BudgetDialog careerId={id} budget={budget} open={budgetOpen} onOpenChange={setBudgetOpen} />
       <div>
         <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">
           Transfers
@@ -599,14 +600,11 @@ function MarketPage() {
                         <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.tone} border`}>
                           {meta.dot} {meta.label}
                         </span>
-                        <span className="font-semibold">
-                          {need.position} · {need.label}
-                        </span>
+                        <span className="font-semibold">{need.label}</span>
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">{need.reason}</span>
                       <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                        <span>{need.naturalCount} natural</span>
-                        <span>{need.capableCount} can cover</span>
+                        <span>{needCoverText(need)}</span>
                         <span>Best {need.bestOverall ?? "–"} OVR</span>
                         <span>Avg {need.averageOverall ?? "–"} OVR</span>
                         <span>
@@ -998,11 +996,10 @@ function MarketPage() {
               <span className="h-1.5 w-1.5 rounded-full bg-ov-warn" /> Priority {index + 1}
             </div>
             <div className="mt-2 font-tight text-[28px] font-bold tracking-[-0.03em]">
-              {need.position}
+              {need.label}
             </div>
             <p className="mt-1 flex-1 text-sm text-ov-muted">
-              Best {need.bestOverall ?? "–"} OVR · club level {level ?? "–"} · {Math.max(0, need.depth - 1)}{" "}
-              backups
+              Best {need.bestOverall ?? "–"} OVR · club level {level ?? "–"} · {needCoverText(need)}
             </p>
             <button
               type="button"
@@ -1019,7 +1016,7 @@ function MarketPage() {
             {budget == null ? "–" : formatMoney(budget)}
           </div>
           <p className="mt-1 flex-1 text-sm text-ov-muted">Wages {formatWage(wageTotal)}</p>
-          <button type="button" onClick={() => void editBudget()} className={`mt-4 self-start ${OUTLINE}`}>
+          <button type="button" onClick={() => setBudgetOpen(true)} className={`mt-4 self-start ${OUTLINE}`}>
             {budget == null ? "Set budget" : "Edit budget"}
           </button>
         </div>
@@ -1031,15 +1028,26 @@ function MarketPage() {
             <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">
               {shortlistPosition ? `Suggested ${shortlistPosition} targets` : "Suggested targets"}
             </h2>
-            <label className="flex items-center gap-2 text-xs text-ov-muted">
-              <input
-                type="checkbox"
-                checked={suggestWithinBudget}
-                onChange={(e) => setSuggestWithinBudget(e.target.checked)}
-                className="h-4 w-4 accent-[var(--ov-accent)]"
-              />
-              Within budget
-            </label>
+            <div className="text-right">
+              <label
+                className={`inline-flex items-center gap-2 text-xs text-ov-muted ${withinBudget.enabled ? "" : "opacity-60"}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={withinBudget.checked}
+                  disabled={!withinBudget.enabled}
+                  aria-describedby={withinBudget.hint ? "within-budget-hint" : undefined}
+                  onChange={(e) => setWantsWithinBudget(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--ov-accent)]"
+                />
+                Within budget
+              </label>
+              {withinBudget.hint && (
+                <p id="within-budget-hint" className="mt-1 text-[11px] text-ov-muted">
+                  {withinBudget.hint}
+                </p>
+              )}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">

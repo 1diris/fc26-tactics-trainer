@@ -18,6 +18,7 @@ import { careerDataQuery } from "@/lib/career-queries";
 import {
   buildSquad,
   contractYear,
+  isContractExpiring,
   seasonStartYear,
   sortedSeasons,
   type SquadRow,
@@ -30,6 +31,8 @@ import { PlayerAvatar } from "@/components/player-avatar";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/trup")({
   staticData: { sitemap: false },
+  validateSearch: (search: Record<string, unknown>): { contract?: "expiring" } =>
+    search["contract"] === "expiring" ? { contract: "expiring" } : {},
   head: () => ({
     meta: [
       { title: "Squad — Career Chronicles" },
@@ -191,6 +194,7 @@ function toNumber(value: string): number | null {
 function SquadPage() {
   const { id } = useParams({ from: "/_authenticated/karrierer/$id/trup" });
   const { data } = useSuspenseQuery(careerDataQuery(id));
+  const onlyExpiring = Route.useSearch().contract === "expiring";
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("alle");
   const [ageMin, setAgeMin] = useState("");
@@ -270,7 +274,9 @@ function SquadPage() {
     const minOvr = toNumber(ovrMin);
     const maxOvr = toNumber(ovrMax);
 
+    const startYear = activeSeason ? seasonStartYear(activeSeason.label) : null;
     const filtered = all.filter((row) => {
+      if (onlyExpiring && !isContractExpiring(row, startYear)) return false;
       const matchesSearch = row.player.name.toLowerCase().includes(search.trim().toLowerCase());
       const groupPositions = group === "alle" ? null : POSITION_GROUPS[group];
       const matchesGroup =
@@ -295,7 +301,7 @@ function SquadPage() {
       const result = left < right ? -1 : left > right ? 1 : 0;
       return asc ? result : -result;
     });
-  }, [all, search, group, ageMin, ageMax, ovrMin, ovrMax, sortKey, asc]);
+  }, [all, search, group, ageMin, ageMax, ovrMin, ovrMax, sortKey, asc, onlyExpiring, activeSeason]);
 
   const selected = useMemo(
     () => all.find((row) => row.player.id === selectedId) ?? null,
@@ -521,6 +527,21 @@ function SquadPage() {
           </div>
         )}
       </div>
+
+      {onlyExpiring && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ov-border bg-ov-card px-4 py-3 text-sm">
+          <span className="min-w-0 flex-1">
+            Showing {rows.length} expiring {rows.length === 1 ? "contract" : "contracts"}
+          </span>
+          <Link
+            to="/karrierer/$id/trup"
+            params={{ id }}
+            className="inline-flex h-11 shrink-0 items-center rounded-[10px] border border-ov-control px-3 font-medium hover:bg-ov-line sm:h-9"
+          >
+            Show all players
+          </Link>
+        </div>
+      )}
 
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-ov-border bg-ov-card">

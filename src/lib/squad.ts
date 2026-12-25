@@ -122,6 +122,12 @@ export function seasonStartYear(label: string): number | null {
   return match ? Number.parseInt(match[0], 10) : null;
 }
 
+/** One rule for "expiring": the contract ends this season or the next. */
+export function isContractExpiring(row: SquadRow, startYear: number | null): boolean {
+  const year = contractYear(row.current?.contract_until);
+  return startYear !== null && year !== null && year <= startYear + 1;
+}
+
 export function buildWarnings(rows: SquadRow[], seasonLabel: string | null): Warning[] {
   const warnings: Warning[] = [];
   const withData = rows.filter((row) => row.current !== null);
@@ -151,10 +157,7 @@ export function buildWarnings(rows: SquadRow[], seasonLabel: string | null): War
   // Contracts expiring.
   const startYear = seasonLabel ? seasonStartYear(seasonLabel) : null;
   if (startYear) {
-    const expiring = withData.filter((row) => {
-      const year = contractYear(row.current?.contract_until);
-      return year !== null && year <= startYear + 1;
-    });
+    const expiring = withData.filter((row) => isContractExpiring(row, startYear));
     if (expiring.length > 0) {
       warnings.push({
         tone: "warn",

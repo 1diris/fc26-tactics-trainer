@@ -50,7 +50,7 @@ import {
 } from "@/lib/roles";
 import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
 import { lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
-import { biggestSquadNeed } from "@/lib/squad-needs";
+import { biggestSquadNeed, needCoverText } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/taktik")({
@@ -445,7 +445,7 @@ function TacticsPage() {
     null;
   const recLine = recTarget ? lineName(recTarget.slot.position) : null;
   const squadNeed = biggestSquadNeed(rows);
-  const lineupSubtitle = suggestion ? "Suggested lineup — highest OVR eligible players" : tacticQuery.data && JSON.stringify(lineup) === JSON.stringify(tacticQuery.data.lineup) ? "Your saved lineup" : filled > 0 ? "Your current lineup" : "Choose players or use Suggest lineup";
+  const lineupSubtitle = suggestion ? "Suggested lineup — natural positions first" : tacticQuery.data && JSON.stringify(lineup) === JSON.stringify(tacticQuery.data.lineup) ? "Your saved lineup" : filled > 0 ? "Your current lineup" : "Choose players or use Suggest lineup";
   const pitchNodes = nodes.map((n) => ({
     ...n,
     tone: !n.playerId
@@ -578,8 +578,8 @@ function TacticsPage() {
 
           {squadNeed && (
             <section className={CARD}>
-              <h2 className="font-tight text-lg font-semibold">{squadNeed.position} is your biggest need</h2>
-              <p className="mt-1.5 text-sm text-ov-muted">{squadNeed.reason}</p>
+              <h2 className="font-tight text-lg font-semibold">{squadNeed.label} is your biggest need</h2>
+              <p className="mt-1.5 text-sm text-ov-muted">{needCoverText(squadNeed)}. {squadNeed.reason}</p>
             </section>
           )}
           {recTarget && recLine && (

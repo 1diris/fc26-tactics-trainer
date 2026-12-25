@@ -28,6 +28,9 @@ export type LineupSuggestion = {
 
 const FIT_WEIGHT: Record<Fit, number> = { natural: 1, ok: 0, out: -1_000_000 };
 
+/** A secondary-position player must beat the natural option by this many OVR. */
+export const SECONDARY_MIN_GAIN = 3;
+
 /** Hungarian algorithm (JV variant) maximising total score of slot -> player. */
 function solveAssignment(cost: number[][], n: number, m: number): number[] {
   // cost is n x m (minimisation). Returns assignment for each row (-1 if none).
@@ -89,7 +92,10 @@ export function suggestLineup(formation: Formation, rows: SquadRow[]): LineupSug
 
   const score = (slotPosition: string, row: SquadRow) => {
     const fit = positionFit(slotPosition, row.position);
-    return FIT_WEIGHT[fit] + (row.current?.overall ?? 0) * (slots.length + 1) + (fit === "out" ? 0 : 100_000);
+    // Half a point under the threshold: a gain of exactly SECONDARY_MIN_GAIN wins, anything less loses.
+    const handicap = fit === "ok" ? SECONDARY_MIN_GAIN * 2 - 1 : 0;
+    const rating = (row.current?.overall ?? 0) * 2 - handicap;
+    return FIT_WEIGHT[fit] + rating * (slots.length + 1) + (fit === "out" ? 0 : 100_000);
   };
 
   let assignment: number[] = [];

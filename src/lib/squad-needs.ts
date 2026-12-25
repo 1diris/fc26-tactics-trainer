@@ -21,16 +21,36 @@ export const ANALYSED_POSITIONS: readonly { position: string; required: number }
  */
 const COVER_SOURCES: Record<string, readonly string[]> = {
   GK: [],
-  RB: ["RWB", "RM", "CB", "RW"],
-  LB: ["LWB", "LM", "CB", "LW"],
+  RB: ["RWB", "CB", "RW"],
+  LB: ["LWB", "CB", "LW"],
   CB: ["CDM", "RB", "LB"],
   CDM: ["CM", "CB"],
-  CM: ["CDM", "CAM", "RM", "LM"],
-  CAM: ["CM", "CF", "RW", "LW", "RM", "LM"],
-  RW: ["RM", "RWB", "CAM", "LW", "CF"],
-  LW: ["LM", "LWB", "CAM", "RW", "CF"],
+  CM: ["CDM", "CAM", "RW", "LW"],
+  CAM: ["CM", "CF", "RW", "LW"],
+  RW: ["RWB", "CAM", "LW", "CF"],
+  LW: ["LWB", "CAM", "RW", "CF"],
   ST: ["CF", "RW", "LW", "CAM"],
 };
+
+/** Wide midfielders and wingers are the same squad role when judging needs. */
+const WING_EQUIVALENT: Record<string, string> = { RM: "RW", LM: "LW" };
+const WING_LABEL: Record<string, string> = { RW: "RW/RM", LW: "LW/LM" };
+
+/** The analysed position a player counts towards (RM counts as RW, LM as LW). */
+export function needPosition(position: string | null | undefined): string | null {
+  const normalised = normalizePosition(position);
+  if (!normalised) return null;
+  return WING_EQUIVALENT[normalised] ?? normalised;
+}
+
+/** Database positions to search when shopping for an analysed position. */
+export function needSearchPositions(position: string): string[] {
+  const key = needPosition(position) ?? position;
+  const twins = Object.entries(WING_EQUIVALENT)
+    .filter(([, target]) => target === key)
+    .map(([source]) => source);
+  return [key, ...twins];
+}
 
 export type NeedPriority = "high" | "medium" | "low";
 
@@ -93,10 +113,10 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
   const avgAge = squadAge(rows);
 
   const needs = ANALYSED_POSITIONS.map(({ position, required }) => {
-    const natural = withData.filter((row) => normalizePosition(row.position) === position);
+    const natural = withData.filter((row) => needPosition(row.position) === position);
     const sources = COVER_SOURCES[position] ?? [];
     const capable = withData.filter((row) => {
-      const pos = normalizePosition(row.position);
+      const pos = needPosition(row.position);
       return pos != null && pos !== position && sources.includes(pos);
     });
 
@@ -114,10 +134,7 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
 
     if (natural.length === 0) {
       priority = "high";
-      reason =
-        capable.length > 0
-          ? `No natural player — ${capable.length} can cover the position.`
-          : "No player in the squad can cover the position.";
+      reason = "No natural player in the squad.";
     } else if (qualityGap != null && qualityGap <= -5) {
       priority = "high";
       reason = `Best player is ${Math.abs(qualityGap)} OVR below the club level (${level}).`;
@@ -126,9 +143,7 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
       reason = `Only ${natural.length} natural player${natural.length === 1 ? "" : "s"} — the squad lacks depth (${required} recommended).`;
     } else if (depth < required) {
       priority = "medium";
-      reason = `Thin depth: ${natural.length} natural + ${
-        capable.length
-      } who can cover (${required} recommended).`;
+      reason = `Thin depth (${required} recommended).`;
     } else if (qualityGap != null && qualityGap < 0) {
       priority = "medium";
       reason = `Covered, but the best player (${bestOverall}) is below the club level (${level}).`;
@@ -143,7 +158,7 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
 
     return {
       position,
-      label: position,
+      label: WING_LABEL[position] ?? position,
       required,
       naturalCount: natural.length,
       capableCount: capable.length,
@@ -177,7 +192,12 @@ export function biggestSquadNeed(rows: SquadRow[]): PositionNeed | null {
 
 /** Truthful depth/quality text, without translating quality into a headcount. */
 export function needDetail(need: PositionNeed): string {
-  return `${need.naturalCount} natural ${need.position} player${need.naturalCount === 1 ? "" : "s"}. ${need.reason}`;
+  return `${needCoverText(need)}. ${need.reason}`;
+}
+
+/** The one cover count and wording shown on Overview, Tactics and Transfers. */
+export function needCoverText(need: PositionNeed): string {
+  return `${need.naturalCount} natural ${need.label} player${need.naturalCount === 1 ? "" : "s"}, ${need.capableCount} can cover`;
 }
 
 export const PRIORITY_META: Record<NeedPriority, { dot: string; label: string; tone: string }> = {
