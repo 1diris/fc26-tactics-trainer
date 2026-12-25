@@ -64,7 +64,7 @@ export function CareerChallengeCard({ careerId, club, seasonIndex }: { careerId:
       <div className="flex items-center gap-3"><Trophy className="size-5 text-ov-accent" /><div><h2 className="font-body text-[15px] font-semibold">Challenge</h2><p className="text-sm text-ov-muted">Add a challenge to track goals for this career.</p></div></div>
       <button type="button" onClick={() => setOpen(true)} className="inline-flex h-11 items-center rounded-[10px] border border-ov-control px-4 text-sm font-medium">Add challenge</button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-ov-border bg-ov-card text-ov-text">
+        <DialogContent>
           <DialogHeader><DialogTitle>Add challenge</DialogTitle></DialogHeader>
           <div className="space-y-3">
             {challenges.map((c) => (

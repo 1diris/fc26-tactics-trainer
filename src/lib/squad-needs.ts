@@ -1,5 +1,5 @@
 import { normalizePosition } from "./football";
-import type { SquadRow } from "./squad";
+import { isContractExpiring, type SquadRow } from "./squad";
 
 /** Positions we analyse depth for, with the number of bodies a squad wants. */
 export const ANALYSED_POSITIONS: readonly { position: string; required: number }[] = [
@@ -63,6 +63,14 @@ export type PositionNeed = {
   depth: number;
   bestOverall: number | null;
   averageOverall: number | null;
+  /** OVR the best natural player sits below the club level (0 when at or above it). */
+  gap: number;
+  /** The best natural player's contract runs out this season. */
+  bestExpiring: boolean;
+  /** Fewer bodies than the position wants, counting players who can cover. */
+  lacksBackup: boolean;
+  /** Worth acting on; only urgent positions can be the biggest need. */
+  urgent: boolean;
   priority: NeedPriority;
   reason: string;
   /** Filter suggestion for the transfer market. */
@@ -103,11 +111,36 @@ export function squadAge(rows: SquadRow[]): number | null {
   return value == null ? null : Math.round(value);
 }
 
+/** A gap this small is not a need on its own. */
+export const MINOR_GAP = 1;
+/** A gap this large is a high priority. */
+export const MAJOR_GAP = 4;
+export const NO_URGENT_NEEDS = "No urgent needs";
+
+/**
+ * The one ranking used on Overview, Tactics and Transfers:
+ * a) no natural player, b) largest OVR gap to the club level,
+ * c) the best player's contract expiring this season, d) lack of backup.
+ * Positions that are not urgent always come last.
+ */
+export function compareNeeds(a: PositionNeed, b: PositionNeed): number {
+  return (
+    Number(b.urgent) - Number(a.urgent) ||
+    Number(b.naturalCount === 0) - Number(a.naturalCount === 0) ||
+    b.gap - a.gap ||
+    Number(b.bestExpiring) - Number(a.bestExpiring) ||
+    Number(b.lacksBackup) - Number(a.lacksBackup) ||
+    a.depth - b.depth ||
+    (a.bestOverall ?? 0) - (b.bestOverall ?? 0)
+  );
+}
+
 /**
  * Analyses the current squad and returns every analysed position ordered by
- * how badly it needs reinforcement.
+ * how badly it needs reinforcement. `startYear` is the year the active season
+ * starts in; without it no contract counts as expiring.
  */
-export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
+export function analyseSquadNeeds(rows: SquadRow[], startYear: number | null = null): PositionNeed[] {
   const withData = rows.filter((row) => row.current !== null || row.position !== null);
   const level = clubLevel(rows) ?? 70;
   const avgAge = squadAge(rows);
@@ -128,29 +161,34 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
     const averageOverall = averageValue == null ? null : Math.round(averageValue);
     const depth = natural.length + capable.length * 0.5;
 
-    let priority: NeedPriority;
-    let reason: string;
-    const qualityGap = bestOverall == null ? null : bestOverall - level;
+    const gap = bestOverall == null ? 0 : Math.max(0, level - bestOverall);
+    // With several equally good players, one long contract is enough.
+    const best = natural.filter((row) => bestOverall != null && row.current?.overall === bestOverall);
+    const bestExpiring = best.length > 0 && best.every((row) => isContractExpiring(row, startYear));
+    const lacksBackup = natural.length > 0 && depth < required;
+    const missing = natural.length === 0;
+    const urgent = missing || gap > MINOR_GAP || bestExpiring || lacksBackup;
 
-    if (natural.length === 0) {
-      priority = "high";
-      reason = "No natural player in the squad.";
-    } else if (qualityGap != null && qualityGap <= -5) {
-      priority = "high";
-      reason = `Best player is ${Math.abs(qualityGap)} OVR below the club level (${level}).`;
-    } else if (depth < required - 1) {
-      priority = "high";
-      reason = `Only ${natural.length} natural player${natural.length === 1 ? "" : "s"} — the squad lacks depth (${required} recommended).`;
-    } else if (depth < required) {
-      priority = "medium";
-      reason = `Thin depth (${required} recommended).`;
-    } else if (qualityGap != null && qualityGap < 0) {
-      priority = "medium";
-      reason = `Covered, but the best player (${bestOverall}) is below the club level (${level}).`;
+    const parts: string[] = [];
+    if (missing) {
+      parts.push("No natural player in the squad.");
     } else {
-      priority = "low";
-      reason = `Well covered: ${natural.length} natural, best ${bestOverall ?? "–"} OVR.`;
+      if (gap > 0) {
+        parts.push(`Best player (${bestOverall}) is ${gap} OVR below the club level (${level}).`);
+      }
+      if (bestExpiring) parts.push("The best player's contract expires this season.");
+      if (lacksBackup) parts.push(`Thin depth (${required} recommended).`);
+      if (!urgent) {
+        parts.length = 0;
+        parts.push(
+          gap > 0
+            ? `Covered: best ${bestOverall} OVR, ${gap} below the club level (${level}).`
+            : `Well covered: ${natural.length} natural, best ${bestOverall ?? "–"} OVR.`,
+        );
+      }
     }
+
+    const priority: NeedPriority = !urgent ? "low" : missing || gap >= MAJOR_GAP ? "high" : "medium";
 
     const baseline = bestOverall ?? level;
     const minOverall =
@@ -165,8 +203,12 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
       depth: Math.round(depth * 10) / 10,
       bestOverall,
       averageOverall,
+      gap,
+      bestExpiring,
+      lacksBackup,
+      urgent,
       priority,
-      reason,
+      reason: parts.join(" "),
       suggestion: {
         minOverall,
         maxOverall: clamp(minOverall + 12, minOverall, 99),
@@ -176,18 +218,17 @@ export function analyseSquadNeeds(rows: SquadRow[]): PositionNeed[] {
     } satisfies PositionNeed;
   });
 
-  const rank: Record<NeedPriority, number> = { high: 0, medium: 1, low: 2 };
-  return needs.sort(
-    (a, b) =>
-      rank[a.priority] - rank[b.priority] ||
-      a.depth - b.depth ||
-      (a.bestOverall ?? 0) - (b.bestOverall ?? 0),
-  );
+  return needs.sort(compareNeeds);
 }
 
-/** The same squad-wide recommendation on Overview and Tactics. */
-export function biggestSquadNeed(rows: SquadRow[]): PositionNeed | null {
-  return analyseSquadNeeds(rows).find((need) => need.priority !== "low") ?? null;
+/** Positions worth acting on, most pressing first. */
+export function urgentNeeds(rows: SquadRow[], startYear: number | null = null): PositionNeed[] {
+  return analyseSquadNeeds(rows, startYear).filter((need) => need.urgent);
+}
+
+/** The same squad-wide recommendation on Overview, Tactics and Transfers. */
+export function biggestSquadNeed(rows: SquadRow[], startYear: number | null = null): PositionNeed | null {
+  return urgentNeeds(rows, startYear)[0] ?? null;
 }
 
 /** Truthful depth/quality text, without translating quality into a headcount. */

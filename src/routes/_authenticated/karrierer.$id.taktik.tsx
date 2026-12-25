@@ -30,7 +30,7 @@ import { PitchView, type PitchNode } from "@/components/tactics/pitch-view";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { careerDataQuery } from "@/lib/career-queries";
 import { deleteTactic, getTactic, listTactics, saveTactic } from "@/lib/tactics.functions";
-import { buildSquad, sortedSeasons, type SquadRow } from "@/lib/squad";
+import { buildSquad, seasonStartYear, sortedSeasons, type SquadRow } from "@/lib/squad";
 import {
   FORMATIONS,
   TACTIC_SETTING_GROUPS,
@@ -50,7 +50,7 @@ import {
 } from "@/lib/roles";
 import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
 import { lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
-import { biggestSquadNeed, needCoverText } from "@/lib/squad-needs";
+import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/taktik")({
@@ -444,7 +444,8 @@ function TacticsPage() {
     [...depthRows].filter((d) => d.row).sort((a, b) => (a.ovr ?? 0) - (b.ovr ?? 0) || a.backups - b.backups)[0] ??
     null;
   const recLine = recTarget ? lineName(recTarget.slot.position) : null;
-  const squadNeed = biggestSquadNeed(rows);
+  const seasonLabel = seasons.find((season) => season.id === seasonId)?.label ?? null;
+  const squadNeed = biggestSquadNeed(rows, seasonLabel ? seasonStartYear(seasonLabel) : null);
   const lineupSubtitle = suggestion ? "Suggested lineup — natural positions first" : tacticQuery.data && JSON.stringify(lineup) === JSON.stringify(tacticQuery.data.lineup) ? "Your saved lineup" : filled > 0 ? "Your current lineup" : "Choose players or use Suggest lineup";
   const pitchNodes = nodes.map((n) => ({
     ...n,
@@ -576,12 +577,16 @@ function TacticsPage() {
             </div>
           </section>
 
-          {squadNeed && (
-            <section className={CARD}>
-              <h2 className="font-tight text-lg font-semibold">{squadNeed.label} is your biggest need</h2>
-              <p className="mt-1.5 text-sm text-ov-muted">{needCoverText(squadNeed)}. {squadNeed.reason}</p>
-            </section>
-          )}
+          <section className={CARD}>
+            <h2 className="font-tight text-lg font-semibold">
+              {squadNeed ? `${squadNeed.label} is your biggest need` : NO_URGENT_NEEDS}
+            </h2>
+            <p className="mt-1.5 text-sm text-ov-muted">
+              {squadNeed
+                ? `${needCoverText(squadNeed)}. ${squadNeed.reason}`
+                : "Every key position is covered at the club's level."}
+            </p>
+          </section>
           {recTarget && recLine && (
             <section className={CARD}>
               <p className="font-tight text-lg font-semibold tracking-[-0.03em]">

@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { nameFit } from "@/lib/fc-auto-match";
 import { normalizePosition } from "@/lib/football";
+import { MARKET_SORT_KEYS } from "@/lib/market-sort";
 
 const FC_PLAYER_COLUMNS =
   "id, external_id, short_name, long_name, positions, overall, potential, value_eur, wage_eur, release_clause_eur, age, height_cm, weight_kg, club_name, league_name, league_level, nationality_name, preferred_foot, weak_foot, skill_moves, contract_until, pace, shooting, passing, dribbling, defending, physic, face_url";
@@ -159,23 +160,10 @@ export const searchMarketPlayers = createServerFn({ method: "POST" })
       };
     }
 
-    switch (data.sort ?? "overall") {
-      case "potential":
-        query = query.order("potential", { ascending: false, nullsFirst: false });
-        break;
-      case "value_asc":
-        query = query.order("value_eur", { ascending: true, nullsFirst: false });
-        break;
-      case "value_desc":
-        query = query.order("value_eur", { ascending: false, nullsFirst: false });
-        break;
-      case "age":
-        query = query.order("age", { ascending: true, nullsFirst: false });
-        break;
-      default:
-        query = query.order("overall", { ascending: false, nullsFirst: false });
+    // The database orders the whole result set before the page is cut out.
+    for (const key of MARKET_SORT_KEYS[data.sort ?? "overall"]) {
+      query = query.order(key.column, { ascending: key.ascending, nullsFirst: false });
     }
-    query = query.order("external_id", { ascending: true });
 
     const page = data.page ?? 0;
     const from = page * PAGE_SIZE;

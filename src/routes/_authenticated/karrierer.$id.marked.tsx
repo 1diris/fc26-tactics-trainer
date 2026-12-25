@@ -33,11 +33,13 @@ import {
   analyseSquadNeeds,
   clubLevel,
   needCoverText,
+  NO_URGENT_NEEDS,
   needPosition,
   needSearchPositions,
   squadAge,
   type PositionNeed,
 } from "@/lib/squad-needs";
+import { sortMarketPlayers } from "@/lib/market-sort";
 import { positionFit } from "@/lib/formations";
 import { POSITIONS, formatMoney, formatWage, normalizePosition, ovrTone, displayPotential } from "@/lib/football";
 
@@ -223,7 +225,11 @@ function MarketPage() {
     return map;
   }, [squad]);
 
-  const needs = useMemo(() => analyseSquadNeeds(squad), [squad]);
+  const activeSeasonLabel = seasons.find((season) => season.id === activeSeasonId)?.label ?? null;
+  const needs = useMemo(
+    () => analyseSquadNeeds(squad, activeSeasonLabel ? seasonStartYear(activeSeasonLabel) : null),
+    [squad, activeSeasonLabel],
+  );
   const level = useMemo(() => clubLevel(squad), [squad]);
   const squadAvgAge = useMemo(() => squadAge(squad), [squad]);
   const highNeeds = needs.filter((need) => need.priority === "high").length;
@@ -346,10 +352,7 @@ function MarketPage() {
     setSubmittedTerm("");
   }
 
-  /**
-   * When a squad need is in focus we surface natural fits for that position
-   * first, then rank on quality and remaining growth.
-   */
+  /** Ranks suggestions: natural fits for the position first, then quality and growth. */
   const fitScore = (player: MarketPlayer, position: string) => {
     const list = player.positions.map((p) => needPosition(p) ?? p);
     const wanted = needPosition(position) ?? position;
@@ -360,13 +363,13 @@ function MarketPage() {
   const visiblePlayers = useMemo(() => {
     const found = results.data?.players ?? [];
     const rows = submittedTerm ? found : excludeSquadPlayers(found, squadIdentities, seasons.length);
-    if (!focusPosition) return rows;
-    return [...rows].sort((a, b) => fitScore(b, focusPosition) - fitScore(a, focusPosition));
+    // Quick picks keep their own ranking; everything else follows the chosen sort exactly.
+    return preset ? rows : sortMarketPlayers(rows, sort);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results.data, focusPosition, submittedTerm, squadIdentities]);
+  }, [results.data, sort, preset, submittedTerm, squadIdentities]);
 
-  const topNeeds = needs.slice(0, 2);
-  const shortlistPosition = focusPosition ?? topNeeds[0]?.position ?? null;
+  const topNeeds = needs.filter((need) => need.urgent).slice(0, 2);
+  const shortlistPosition = focusPosition ?? topNeeds[0]?.position ?? needs[0]?.position ?? null;
 
   // Suggestions: only the needed position or a closely related one.
   const [wantsWithinBudget, setWantsWithinBudget] = useState(true);
@@ -1028,6 +1031,17 @@ function MarketPage() {
             </button>
           </div>
         ))}
+        {topNeeds.length === 0 && (
+          <div className="flex flex-col rounded-2xl border border-ov-border bg-ov-card p-5 md:col-span-2">
+            <div className="flex items-center gap-2 text-xs text-ov-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-ov-accent" /> Squad needs
+            </div>
+            <div className="mt-2 font-tight text-[28px] font-bold tracking-[-0.03em]">{NO_URGENT_NEEDS}</div>
+            <p className="mt-1 flex-1 text-sm text-ov-muted">
+              Every key position is covered at the club's level{level == null ? "" : ` (${level})`}.
+            </p>
+          </div>
+        )}
         <div className="flex flex-col rounded-2xl border border-ov-border bg-ov-card p-5">
           <div className="text-xs text-ov-muted">Budget</div>
           <div className="mt-2 font-tight text-[28px] font-bold tracking-[-0.03em]">

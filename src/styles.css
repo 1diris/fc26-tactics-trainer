@@ -180,6 +180,26 @@
     letter-spacing: -0.04em;
   }
 
+  /* Dialogs use the app's black surfaces and green, also for the controls inside. */
+  .ov-dialog {
+    --background: var(--ov-card);
+    --foreground: var(--ov-text);
+    --card: var(--ov-card);
+    --card-foreground: var(--ov-text);
+    --muted: var(--ov-line);
+    --muted-foreground: var(--ov-muted);
+    --accent: var(--ov-line);
+    --accent-foreground: var(--ov-text);
+    --secondary: var(--ov-line);
+    --secondary-foreground: var(--ov-text);
+    --border: var(--ov-border);
+    --input: var(--ov-control);
+    --primary: var(--ov-accent);
+    --primary-foreground: #000000;
+    --ring: var(--ov-accent);
+    --destructive: var(--ov-danger);
+  }
+
   h1,
   h2,
   h3,

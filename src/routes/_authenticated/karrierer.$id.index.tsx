@@ -17,7 +17,7 @@ import {
   seasonStartYear,
   type SquadRow,
 } from "@/lib/squad";
-import { analyseSquadNeeds, biggestSquadNeed, needDetail, needPosition } from "@/lib/squad-needs";
+import { analyseSquadNeeds, needDetail, needPosition, NO_URGENT_NEEDS } from "@/lib/squad-needs";
 import { POSITION_GROUPS, formatMoney, normalizePosition, displayPotential } from "@/lib/football";
 import {
   AlertTriangle,
@@ -189,7 +189,8 @@ function CareerOverview() {
     [data, activeSeasonId],
   );
   const rows = allRows.filter((row) => row.current !== null);
-  const needs = useMemo(() => analyseSquadNeeds(allRows), [allRows]);
+  const startYear = activeSeason ? seasonStartYear(activeSeason.label) : null;
+  const needs = useMemo(() => analyseSquadNeeds(allRows, startYear), [allRows, startYear]);
 
   if (rows.length === 0) {
     return (
@@ -232,7 +233,6 @@ function CareerOverview() {
       ? paired.reduce((sum, row) => sum + ((row.current?.market_value ?? 0) - (row.previous?.market_value ?? 0)), 0)
       : null;
 
-  const startYear = activeSeason ? seasonStartYear(activeSeason.label) : null;
   const expiring = rows
     .filter((row) => isContractExpiring(row, startYear))
     .sort((a, b) => (b.current?.overall ?? 0) - (a.current?.overall ?? 0));
@@ -255,11 +255,11 @@ function CareerOverview() {
 
   const highNeeds = needs.filter((need) => need.priority === "high");
   const mediumNeeds = needs.filter((need) => need.priority === "medium");
-  const topNeed = biggestSquadNeed(allRows);
+  const topNeed = needs.find((need) => need.urgent) ?? null;
 
   const recommendation = (() => {
     if (!topNeed) {
-      return "The squad is well covered in every key position. Use the transfer window to lower the average age or sell surplus players.";
+      return "Every key position is covered at the club's level. Use the transfer window to lower the average age or sell surplus players.";
     }
     const natural = rows.filter((row) => needPosition(row.position) === topNeed.position);
     const best = natural.sort((a, b) => (b.current?.overall ?? 0) - (a.current?.overall ?? 0))[0];
@@ -271,7 +271,11 @@ function CareerOverview() {
       contract && contract !== "expired" && best?.current?.contract_until
         ? ` and the contract expires in ${contract.replace(/^0y /, "")}`
         : "";
-    return `${topNeed.label} is your biggest need. ${bestText}${contractText}. ${topNeed.reason}`;
+    // The exact time left is already in the sentence; do not say it twice.
+    const reason = contractText
+      ? topNeed.reason.replace(" The best player's contract expires this season.", "")
+      : topNeed.reason;
+    return `${topNeed.label} is your biggest need. ${bestText}${contractText}. ${reason}`;
   })();
 
   type Alert = {
@@ -332,7 +336,7 @@ function CareerOverview() {
   const recSplit = recommendation.indexOf(". ");
   const recTitle = topNeed
     ? recommendation.slice(0, recSplit)
-    : "Squad is well covered";
+    : NO_URGENT_NEEDS;
   const recBody = topNeed ? recommendation.slice(recSplit + 2) : recommendation;
 
   const openAlerts = alerts.filter((alert) => alert.tone !== "success").length;
