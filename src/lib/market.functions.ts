@@ -4,6 +4,17 @@ import { z } from "zod";
 import { nameFit } from "@/lib/fc-auto-match";
 import { normalizePosition } from "@/lib/football";
 import { MARKET_SORT_KEYS, RANKED_PRESETS } from "@/lib/market-sort";
+import {
+  BARGAIN_MIN_OVERALL,
+  GEM_MAX_AGE,
+  GEM_MIN_AGE,
+  GEM_MIN_POTENTIAL,
+  WONDERKID_MAX_AGE,
+  WONDERKID_MIN_POTENTIAL,
+  isRankedPreset,
+  presetPage,
+  type PresetRow,
+} from "@/lib/market-presets";
 
 const FC_PLAYER_COLUMNS =
   "id, external_id, short_name, long_name, positions, overall, potential, value_eur, wage_eur, release_clause_eur, age, height_cm, weight_kg, club_name, league_name, league_level, nationality_name, preferred_foot, weak_foot, skill_moves, contract_until, pace, shooting, passing, dribbling, defending, physic, face_url";
@@ -37,25 +48,20 @@ export type MarketSearchInput = z.infer<typeof searchInput>;
 export type MarketPreset = NonNullable<NonNullable<MarketSearchInput["preset"]>>;
 
 const PAGE_SIZE = 50;
-/** Presets rank on a derived score, so we score a candidate pool server-side. */
-const CANDIDATE_LIMIT = 400;
+/** Only what the quick-pick ranking needs, so every candidate can be read cheaply. */
+const RANKING_COLUMNS = "id, external_id, overall, potential, value_eur, age";
+const RANKING_CHUNK = 1000;
 
-type Row = {
-  overall: number | null;
-  potential: number | null;
-  value_eur: number | string | null;
-  age: number | null;
-};
-
-function growth(row: Row): number {
-  return (row.potential ?? 0) - (row.overall ?? 0);
-}
-
-/** Higher is better: quality per million euros of market value. */
-function valueScore(row: Row, rating: number | null): number {
-  const value = Number(row.value_eur ?? 0);
-  if (!rating || value <= 0) return 0;
-  return rating / (value / 1_000_000);
+/** The filter calls shared by the full search and the slim ranking read. */
+interface Filterable {
+  or(filters: string): this;
+  overlaps(column: string, value: string[]): this;
+  gte(column: string, value: number): this;
+  gt(column: string, value: number): this;
+  lte(column: string, value: number): this;
+  eq(column: string, value: string): this;
+  is(column: string, value: null): this;
+  not(column: string, operator: string, value: string): this;
 }
 
 export const searchMarketPlayers = createServerFn({ method: "POST" })
@@ -65,101 +71,114 @@ export const searchMarketPlayers = createServerFn({ method: "POST" })
     const preset = data.preset ?? null;
     const ranked = preset != null && RANKED_PRESETS.has(preset);
 
-    let query = context.supabase
-      .from("fc_players")
-      .select(FC_PLAYER_COLUMNS, ranked ? undefined : { count: "exact" });
-
-    const term = data.query?.trim();
-    if (term) {
-      const escaped = term.replace(/[%,()]/g, " ").trim();
-      if (escaped) {
-        query = query.or(
-          `short_name.ilike.%${escaped}%,long_name.ilike.%${escaped}%,club_name.ilike.%${escaped}%`,
-        );
+    /** The search filters and the list's indexed rules, applied in the database. */
+    const applyFilters = <Q extends Filterable>(start: Q): Q => {
+      let query = start;
+      const term = data.query?.trim();
+      if (term) {
+        const escaped = term.replace(/[%,()]/g, " ").trim();
+        if (escaped) {
+          query = query.or(
+            `short_name.ilike.%${escaped}%,long_name.ilike.%${escaped}%,club_name.ilike.%${escaped}%`,
+          );
+        }
       }
-    }
-    if (data.positions && data.positions.length > 0) {
-      query = query.overlaps("positions", data.positions);
-    }
-    if (data.minOverall != null) query = query.gte("overall", data.minOverall);
-    if (data.maxOverall != null) query = query.lte("overall", data.maxOverall);
-    if (data.minPotential != null) query = query.gte("potential", data.minPotential);
-    if (data.maxPotential != null) query = query.lte("potential", data.maxPotential);
-    if (data.minAge != null) query = query.gte("age", data.minAge);
-    if (data.maxAge != null) query = query.lte("age", data.maxAge);
-    if (data.league) query = query.eq("league_name", data.league);
-    if (data.minValue != null) query = query.gte("value_eur", data.minValue);
-    if (data.maxValue != null) query = query.lte("value_eur", data.maxValue);
-    if (data.minWage != null) query = query.gte("wage_eur", data.minWage);
-    if (data.maxWage != null) query = query.lte("wage_eur", data.maxWage);
-    if (data.foot) query = query.eq("preferred_foot", data.foot);
-    if (data.excludeIds && data.excludeIds.length > 0) {
-      query = query.not("id", "in", `(${data.excludeIds.join(",")})`);
-    }
+      if (data.positions && data.positions.length > 0) {
+        query = query.overlaps("positions", data.positions);
+      }
+      if (data.minOverall != null) query = query.gte("overall", data.minOverall);
+      if (data.maxOverall != null) query = query.lte("overall", data.maxOverall);
+      if (data.minPotential != null) query = query.gte("potential", data.minPotential);
+      if (data.maxPotential != null) query = query.lte("potential", data.maxPotential);
+      if (data.minAge != null) query = query.gte("age", data.minAge);
+      if (data.maxAge != null) query = query.lte("age", data.maxAge);
+      if (data.league) query = query.eq("league_name", data.league);
+      if (data.minValue != null) query = query.gte("value_eur", data.minValue);
+      if (data.maxValue != null) query = query.lte("value_eur", data.maxValue);
+      if (data.minWage != null) query = query.gte("wage_eur", data.minWage);
+      if (data.maxWage != null) query = query.lte("wage_eur", data.maxWage);
+      if (data.foot) query = query.eq("preferred_foot", data.foot);
+      if (data.excludeIds && data.excludeIds.length > 0) {
+        query = query.not("id", "in", `(${data.excludeIds.join(",")})`);
+      }
 
-    // Preset constraints that map straight onto indexed columns.
-    switch (preset) {
-      case "wonderkids":
-        query = query.lte("age", Math.min(21, data.maxAge ?? 21)).gt("value_eur", 0);
-        break;
-      case "gems":
-        query = query
-          .gte("age", Math.max(22, data.minAge ?? 22))
-          .lte("age", Math.min(26, data.maxAge ?? 26))
-          .gt("value_eur", 0);
-        break;
-      case "bargains":
-        query = query.gte("overall", Math.max(70, data.minOverall ?? 70)).gt("value_eur", 0);
-        break;
-      case "expiring":
-        query = query.lte("contract_until", new Date().getFullYear());
-        break;
-      case "free_agents":
-        query = query.is("club_name", null);
-        break;
-      default:
-        break;
-    }
+      // Preset constraints that map straight onto indexed columns.
+      switch (preset) {
+        case "wonderkids":
+          query = query
+            .lte("age", Math.min(WONDERKID_MAX_AGE, data.maxAge ?? WONDERKID_MAX_AGE))
+            .gte("potential", WONDERKID_MIN_POTENTIAL)
+            .gt("value_eur", 0);
+          break;
+        case "gems":
+          query = query
+            .gte("age", Math.max(GEM_MIN_AGE, data.minAge ?? GEM_MIN_AGE))
+            .lte("age", Math.min(GEM_MAX_AGE, data.maxAge ?? GEM_MAX_AGE))
+            .gte("potential", GEM_MIN_POTENTIAL)
+            .gt("value_eur", 0);
+          break;
+        case "bargains":
+          query = query
+            .gte("overall", Math.max(BARGAIN_MIN_OVERALL, data.minOverall ?? BARGAIN_MIN_OVERALL))
+            .gt("value_eur", 0);
+          break;
+        case "expiring":
+          query = query.lte("contract_until", new Date().getFullYear());
+          break;
+        case "free_agents":
+          query = query.is("club_name", null);
+          break;
+        default:
+          break;
+      }
+      return query;
+    };
 
-    if (ranked) {
-      // Pull a generous candidate pool, score it, then paginate the ranking.
-      query = query
-        .order(preset === "bargains" ? "overall" : "potential", {
-          ascending: false,
-          nullsFirst: false,
-        })
-        .order("external_id", { ascending: true })
-        .limit(CANDIDATE_LIMIT);
-
-      const { data: rows, error } = await query;
-      if (error) throw new Error(error.message);
-
-      const scored = (rows ?? [])
-        .filter((row) => {
-          if (preset === "wonderkids") return growth(row) >= 10;
-          if (preset === "gems") return growth(row) >= 4;
-          return true;
-        })
-        .map((row) => ({
-          row,
-          score:
-            preset === "bargains"
-              ? valueScore(row, row.overall)
-              : valueScore(row, row.potential) * (1 + growth(row) / 20),
-        }))
-        .sort((a, b) => b.score - a.score);
+    if (ranked && isRankedPreset(preset)) {
+      // Every player that passes the filters is read (slim columns only), the
+      // list's own rules and score are applied to all of them, and only then
+      // is the page cut out. No rating-based cap on the candidates.
+      // A query object keeps the last range it was given, so each chunk gets its own.
+      const slimChunk = (from: number, size: number) =>
+        applyFilters(context.supabase.from("fc_players").select(RANKING_COLUMNS, { count: "exact" }))
+          .order("id", { ascending: true })
+          .range(from, from + size - 1);
+      const first = await slimChunk(0, RANKING_CHUNK);
+      if (first.error) throw new Error(first.error.message);
+      const candidates: PresetRow[] = [...(first.data ?? [])];
+      const matching = first.count ?? candidates.length;
+      const chunk = candidates.length;
+      if (chunk > 0 && matching > chunk) {
+        const starts: number[] = [];
+        for (let from = chunk; from < matching; from += chunk) starts.push(from);
+        const rest = await Promise.all(starts.map((from) => slimChunk(from, chunk)));
+        for (const part of rest) {
+          if (part.error) throw new Error(part.error.message);
+          candidates.push(...(part.data ?? []));
+        }
+      }
 
       const page = data.page ?? 0;
-      const from = page * PAGE_SIZE;
-      return {
-        players: scored.slice(from, from + PAGE_SIZE).map((entry) => entry.row),
-        total: scored.length,
-        page,
-        pageSize: PAGE_SIZE,
-      };
+      const { players: pageRows, total } = presetPage(preset, candidates, page, PAGE_SIZE);
+      const ids = pageRows.map((row) => row.id);
+      // Full details are read for the one page that is shown.
+      const { data: full, error } = await context.supabase
+        .from("fc_players")
+        .select(FC_PLAYER_COLUMNS)
+        .in("id", ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"]);
+      if (error) throw new Error(error.message);
+      const byId = new Map((full ?? []).map((row) => [row.id, row]));
+      const players = ids.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [row] : [];
+      });
+      return { players, total, page, pageSize: PAGE_SIZE };
     }
 
     // The database orders the whole result set before the page is cut out.
+    let query = applyFilters(
+      context.supabase.from("fc_players").select(FC_PLAYER_COLUMNS, { count: "exact" }),
+    );
     for (const key of MARKET_SORT_KEYS[data.sort ?? "overall"]) {
       query = query.order(key.column, { ascending: key.ascending, nullsFirst: false });
     }

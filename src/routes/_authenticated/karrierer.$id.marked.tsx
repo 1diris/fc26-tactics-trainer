@@ -88,9 +88,9 @@ const PRESET_LABELS: Record<MarketPreset, string> = {
 };
 
 const PRESET_HINTS: Record<MarketPreset, string> = {
-  wonderkids: "Max 21 years old with at least +10 growth potential, ranked by potential per euro.",
-  gems: "22-26 years old who can still develop, and who are cheap relative to their potential.",
-  bargains: "OVR 70+ ranked by the most quality per euro.",
+  wonderkids: "Max 21 years old, POT 80+ with at least +10 growth, ranked by potential per euro.",
+  gems: "22-26 years old, POT 80+ with at least +4 growth, ranked by potential per euro.",
+  bargains: "OVR 75+ ranked by the most quality per euro.",
   expiring: "Contract expires this year — can be signed cheaply or for free.",
   free_agents: "Players without a club right now.",
 };
