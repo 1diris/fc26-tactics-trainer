@@ -28,6 +28,8 @@ const searchInput = z.object({
     .nullable()
     .optional(),
   page: z.number().int().min(0).max(200).optional(),
+  /** Database players the club already owns; left out of the results. */
+  excludeIds: z.array(z.string().uuid()).max(120).optional(),
 });
 
 export type MarketSearchInput = z.infer<typeof searchInput>;
@@ -91,6 +93,9 @@ export const searchMarketPlayers = createServerFn({ method: "POST" })
     if (data.minWage != null) query = query.gte("wage_eur", data.minWage);
     if (data.maxWage != null) query = query.lte("wage_eur", data.maxWage);
     if (data.foot) query = query.eq("preferred_foot", data.foot);
+    if (data.excludeIds && data.excludeIds.length > 0) {
+      query = query.not("id", "in", `(${data.excludeIds.join(",")})`);
+    }
 
     // Preset constraints that map straight onto indexed columns.
     switch (preset) {

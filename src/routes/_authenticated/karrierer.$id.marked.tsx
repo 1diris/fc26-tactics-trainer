@@ -33,6 +33,7 @@ import {
   analyseSquadNeeds,
   clubLevel,
   needCoverText,
+  needPosition,
   needSearchPositions,
   squadAge,
   type PositionNeed,
@@ -195,11 +196,26 @@ function MarketPage() {
     [career, activeSeasonId],
   );
 
-  /** Best overall currently in the squad per normalised position. */
+  /** Who the club already owns, so they are never offered back to it. */
+  const squadIdentities = useMemo(
+    () =>
+      squad.map((row) => ({
+        name: row.player.name,
+        age: row.current?.age ?? null,
+        fcPlayerId: row.player.fc_player_id ?? null,
+      })),
+    [squad],
+  );
+  const ownedIds = useMemo(
+    () => [...new Set(squadIdentities.flatMap((member) => (member.fcPlayerId ? [member.fcPlayerId] : [])))].sort(),
+    [squadIdentities],
+  );
+
+  /** Best overall currently in the squad per position (RM counts as RW, LM as LW). */
   const bestByPosition = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of squad) {
-      const pos = row.position;
+      const pos = needPosition(row.position);
       const ovr = row.current?.overall;
       if (!pos || ovr == null) continue;
       if (!map.has(pos) || (map.get(pos) ?? 0) < ovr) map.set(pos, ovr);
@@ -245,6 +261,8 @@ function MarketPage() {
     preset,
     sort,
     page,
+    // Looking a player up by name still finds him; browsing never lists owned players.
+    ...(!submittedTerm && ownedIds.length > 0 ? { excludeIds: ownedIds } : {}),
   };
 
   const results = useQuery(marketSearchQuery(filters));
@@ -303,7 +321,7 @@ function MarketPage() {
   function upgradeDelta(player: MarketPlayer): number | null {
     if (player.overall == null) return null;
     const values = player.positions
-      .map((position) => bestByPosition.get(normalizePosition(position) ?? position))
+      .map((position) => bestByPosition.get(needPosition(position) ?? position))
       .filter((value): value is number => typeof value === "number");
     if (values.length === 0) return null;
     return player.overall - Math.max(...values);
@@ -333,17 +351,19 @@ function MarketPage() {
    * first, then rank on quality and remaining growth.
    */
   const fitScore = (player: MarketPlayer, position: string) => {
-    const list = player.positions.map((p) => normalizePosition(p) ?? p);
-    const natural = list[0] === position ? 200 : list.includes(position) ? 100 : 0;
+    const list = player.positions.map((p) => needPosition(p) ?? p);
+    const wanted = needPosition(position) ?? position;
+    const natural = list[0] === wanted ? 200 : list.includes(wanted) ? 100 : 0;
     const growth = Math.max(0, (player.potential ?? 0) - (player.overall ?? 0));
     return natural + (player.overall ?? 0) + growth / 2;
   };
   const visiblePlayers = useMemo(() => {
-    const rows = results.data?.players ?? [];
+    const found = results.data?.players ?? [];
+    const rows = submittedTerm ? found : excludeSquadPlayers(found, squadIdentities, seasons.length);
     if (!focusPosition) return rows;
     return [...rows].sort((a, b) => fitScore(b, focusPosition) - fitScore(a, focusPosition));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results.data, focusPosition]);
+  }, [results.data, focusPosition, submittedTerm, squadIdentities]);
 
   const topNeeds = needs.slice(0, 2);
   const shortlistPosition = focusPosition ?? topNeeds[0]?.position ?? null;
@@ -365,17 +385,8 @@ function MarketPage() {
     maxValue: withinBudget.maxValue ?? undefined,
     sort: "overall",
     page: 0,
+    ...(ownedIds.length > 0 ? { excludeIds: ownedIds } : {}),
   };
-  /** Who the club already owns, so they are never suggested back to it. */
-  const squadIdentities = useMemo(
-    () =>
-      squad.map((row) => ({
-        name: row.player.name,
-        age: row.current?.age ?? null,
-        fcPlayerId: row.player.fc_player_id ?? null,
-      })),
-    [squad],
-  );
   const suggestionResults = useQuery({
     ...marketSearchQuery(suggestionFilters),
     enabled: shortlistPosition != null,
@@ -861,8 +872,15 @@ function MarketPage() {
           <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">
             Wishlist ({targets.data?.length ?? 0})
           </h2>
-          <span className="text-xs text-ov-muted">
-            Expected spend {formatMoney(targetSpend)}{budget != null && <> of {formatMoney(budget)} budget</>}
+          <span className="flex items-center gap-3 text-xs text-ov-muted">
+            <span>
+              Expected spend {formatMoney(targetSpend)}{budget != null && <> of {formatMoney(budget)} budget</>}
+            </span>
+            {budget == null && (
+              <button type="button" onClick={() => setBudgetOpen(true)} className={OUTLINE}>
+                Set budget
+              </button>
+            )}
           </span>
         </div>
         {(targets.data?.length ?? 0) === 0 ? (
@@ -1114,7 +1132,18 @@ function MarketPage() {
         <div className="rounded-2xl border border-ov-border bg-ov-card">
           <div className="flex items-baseline justify-between gap-3 border-b border-ov-line px-5 py-4">
             <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">Expiring contracts</h2>
-            <span className="text-xs text-ov-muted">This season</span>
+            {expiring.length > 6 ? (
+              <Link
+                to="/karrierer/$id/trup"
+                params={{ id }}
+                search={{ contract: "expiring" }}
+                className="text-sm text-ov-muted hover:text-ov-text"
+              >
+                See all ({expiring.length})
+              </Link>
+            ) : (
+              <span className="text-xs text-ov-muted">Within the next season</span>
+            )}
           </div>
           <ul>
             {expiring.slice(0, 6).map((row, index) => (
