@@ -121,3 +121,13 @@ describe("existing matches", () => {
     expect([...flags.keys()]).toEqual(["b"]);
   });
 });
+
+describe("signing a player", () => {
+  const reuses = (rowName) => ["full", "initial", "known-as"].includes(nameFit(rowName, isaac));
+  test("only a squad player with a fitting first name is treated as the signing", () => {
+    expect(reuses("Jack Fletcher")).toBe(false);
+    expect(reuses("Fletcher")).toBe(false);
+    expect(reuses("I. Fletcher")).toBe(true);
+    expect(reuses("Isaac Fletcher")).toBe(true);
+  });
+});

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { findMatchingPlayerIndex } from "@/lib/player-matching";
+import { nameFit } from "@/lib/fc-auto-match";
 import { normalizePosition } from "@/lib/football";
 
 const FC_PLAYER_COLUMNS =
@@ -348,7 +348,13 @@ export const signMarketPlayer = createServerFn({ method: "POST" })
     if (existingError) throw new Error(existingError.message);
 
     const byFc = (existing ?? []).find((row) => row.fc_player_id === data.fcPlayerId);
-    const byName = (existing ?? [])[findMatchingPlayerIndex(existing ?? [], { name })];
+    // A squad player linked to someone else is a different person, and a
+    // shared surname is not enough to treat an unlinked one as this signing.
+    const byName = (existing ?? []).find((row) => {
+      if (row.fc_player_id) return false;
+      const fit = nameFit(row.name, fc);
+      return fit === "full" || fit === "initial" || fit === "known-as";
+    });
     const match = byFc ?? byName ?? null;
     let playerId = match?.id ?? null;
     const alreadyInSquad = playerId !== null;
