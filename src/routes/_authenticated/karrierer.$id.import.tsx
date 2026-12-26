@@ -21,6 +21,7 @@ import {
 } from "@/lib/player-matching";
 import { missingFromImport } from "@/lib/missing-players";
 import { isOnLoan, missingOvrMessage, suggestTarget, unreadPhotosMessage } from "@/lib/import-photos";
+import { needsImportCheck, reviewOrder } from "@/lib/import-review";
 import { diffCounts, diffDrafts, type DiffField } from "@/lib/import-diff";
 import { formatMoney, formatWage } from "@/lib/football";
 import { PositionSelect } from "@/components/position-select";
@@ -101,6 +102,7 @@ function ImportPage() {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [editingRow, setEditingRow] = useState<number | null>(null);
   const [onlyChanges, setOnlyChanges] = useState(false);
   const [removeIds, setRemoveIds] = useState<Set<string>>(new Set());
   const [keepIds, setKeepIds] = useState<Set<string>>(new Set());
@@ -174,6 +176,9 @@ function ImportPage() {
     return [...new Set(ids)];
   };
   const diffs = diffDrafts(withTarget, data.players, data.snapshots, activeSeason?.id ?? null, resolutions);
+  const reviewChoices = withTarget.map((draft, index) => draft.target !== "youth" && resolutions[index]?.status === "choose");
+  const orderedReview = reviewOrder(withTarget, reviewChoices);
+  const checkCount = withTarget.filter((draft, index) => needsImportCheck(draft, reviewChoices[index])).length;
   const counts = diffCounts(diffs.filter((_, i) => withTarget[i]?.target !== "youth"));
   const hasExistingSquad = data.players.length > 0;
   // With a photo still unread, "not found" would be a guess: wait until every photo is in.
@@ -599,7 +604,10 @@ function ImportPage() {
 
   const patchDraft = (index: number, patch: Partial<Draft>) => {
     setDrafts((current) =>
-      current ? current.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)) : current,
+      current ? current.map((draft, i) => (i === index ? {
+        ...draft, ...patch,
+        uncertain_fields: (draft.uncertain_fields ?? []).filter((field) => !(field in patch)),
+      } : draft)) : current,
     );
   };
 
@@ -610,8 +618,9 @@ function ImportPage() {
   ) => (
     <Input
       type="number"
+      aria-label={({ overall: "OVR", potential: "POT", age: "Age", market_value: "Value", wage: "Wage", shirt_number: "Shirt number" })[field]}
       inputMode="numeric"
-      className={`h-10 w-full rounded-xl border-ov-line bg-transparent px-2 text-right text-base tabular-nums sm:text-[15px] ${field === "market_value" ? "min-w-32" : field === "wage" ? "min-w-24" : "min-w-16"}`}
+      className={`h-11 w-full min-w-0 rounded-xl border-ov-line bg-transparent px-2 text-right text-base tabular-nums sm:text-[15px]`}
       value={draft[field] ?? ""}
       onChange={(event) =>
         patchDraft(index, {
@@ -793,7 +802,10 @@ function ImportPage() {
                 Review {drafts.length} players
               </h2>
               <p className="mt-2 text-[15px] text-ov-muted">
-                Correct fields the AI was unsure about (marked in yellow) before you save.
+                Tap a player to edit. Missing or uncertain values are shown first.
+              </p>
+              <p className={`mt-2 text-[13px] ${checkCount ? "text-ov-warn" : "text-ov-muted"}`} role="status">
+                {checkCount === 1 ? "1 player needs checking" : `${checkCount} players need checking`}
               </p>
               <p className="mt-2 text-[13px]">
                 <span>{counts.created} new</span>
@@ -894,23 +906,10 @@ function ImportPage() {
             </div>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-[15px]">
-              <thead>
-                <tr className="border-b border-ov-line text-[13px] text-ov-muted">
-                  <th className="py-3 pr-3 text-left font-normal">Name</th>
-                  <th className="py-3 pr-3 text-left font-normal">Pos</th>
-                  <th className="px-3 py-3 text-right font-normal">OVR</th>
-                  <th className="px-3 py-3 text-right font-normal">POT</th>
-                  <th className="px-3 py-3 text-right font-normal">Age</th>
-                  <th className="px-3 py-3 text-right font-normal">Value</th>
-                  <th className="px-3 py-3 text-right font-normal">Wage</th>
-                  <th className="py-3 pr-3 text-left font-normal">Contract</th>
-                  <th className="px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {withTarget.map((draft, index) => {
+          <ul aria-label="Imported players" className="min-w-0">
+                {orderedReview.map((index) => {
+                  const draft = withTarget[index];
+                  if (!draft) return null;
                   const isYouth = draft.target === "youth";
                   const diff = diffs[index];
                   const isNew = !diff || diff.status === "new";
@@ -924,16 +923,33 @@ function ImportPage() {
                   const cell = (field: string) =>
                     uncertain.has(field) ? "bg-ov-warn/10" : undefined;
                   return (
-                    <tr key={`${draft.name}-${index}`} className="border-b border-ov-line last:border-b-0">
-                      <td className={`py-2 pr-2 align-top ${cell("name") ?? ""}`}>
-                        <Input
-                          className="h-10 w-44 rounded-xl border-ov-line bg-transparent text-base sm:text-[15px]"
+                    <li key={index} className="min-w-0 border-b border-ov-line last:border-b-0">
+                      <button type="button" aria-label={`Edit ${draft.name}`} aria-expanded={editingRow === index}
+                        className="grid min-h-20 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-left"
+                        onClick={() => setEditingRow(editingRow === index ? null : index)}>
+                        <span className="min-w-0">
+                          <span className="flex min-w-0 items-baseline gap-2 text-[15px]">
+                            <span className="min-w-0 truncate font-medium">{draft.name || "Unnamed player"}</span>
+                            <span className="shrink-0 text-[13px] text-ov-muted">{draft.position || "–"}</span>
+                          </span>
+                          <span className="mt-1 block text-[13px] leading-relaxed text-ov-muted">
+                            {draft.age ?? "–"} yrs · {formatMoney(draft.market_value)} · {formatWage(draft.wage)} · {draft.contract_until || "–"}
+                          </span>
+                          {needsImportCheck(draft, mustChoose) && <span className="mt-1 block text-[13px] text-ov-warn">Needs checking</span>}
+                        </span>
+                        <span className="shrink-0 self-start text-[15px] tabular-nums">{draft.overall ?? "–"} <span className="text-[13px] text-ov-muted">OVR</span></span>
+                      </button>
+                      {editingRow === index && <div role="group" aria-label={`Edit fields for ${draft.name}`} className="grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-ov-card p-4 sm:grid-cols-3">
+                      <div className={`col-span-2 min-w-0 sm:col-span-3 ${cell("name") ?? ""}`}>
+                        <label className="mb-2 block text-[13px] text-ov-muted">Name</label>
+                        <Input aria-label="Name"
+                          className="h-11 w-full rounded-xl border-ov-line bg-transparent text-base sm:text-[15px]"
                           value={draft.name}
                           onChange={(event) =>
                             patchDraft(index, { name: event.target.value, match_player_id: null, as_new: false })
                           }
                         />
-                        <div className="mt-1.5 flex w-44 items-center justify-between gap-2">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="inline-flex overflow-hidden rounded-xl border border-ov-line">
                           <button
                             type="button"
@@ -969,7 +985,7 @@ function ImportPage() {
                         </span>
                         </div>
                         {showChoice && (
-                          <div className="mt-1.5 w-44">
+                          <div className="mt-1.5 w-full">
                             <Select
                               value={draft.as_new ? "__new" : (draft.match_player_id ?? "")}
                               onValueChange={(value) =>
@@ -1008,7 +1024,7 @@ function ImportPage() {
                           </div>
                         )}
                         {!isYouth && (
-                          <label className="mt-1 flex min-h-10 w-44 cursor-pointer items-center gap-2 text-[13px] text-ov-muted">
+                          <label className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-2 text-[13px] text-ov-muted">
                             <input
                               type="checkbox"
                               checked={isOnLoan(draft.stats)}
@@ -1026,22 +1042,25 @@ function ImportPage() {
                             matches {diff.playerName}
                           </div>
                         )}
-                      </td>
-                      <td className={`px-2 py-2 align-top ${cell("position") ?? ""}`}>
+                      </div>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("position") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">Position</span>
                         <PositionSelect
-                          className="h-10 w-24 rounded-xl border-ov-line bg-transparent text-[15px]"
+                          className="h-11 w-full rounded-xl border-ov-line bg-transparent text-[15px]"
                           value={draft.position ?? null}
                           allowEmpty
                           onChange={(next) => patchDraft(index, { position: next })}
                         />
                         {changeBadge("position", index)}
-                      </td>
+                      </div>
 
-                      <td className={`px-2 py-2 align-top ${cell("overall") ?? ""}`}>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("overall") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">OVR</span>
                         {numberField(index, "overall", draft)}
                         {changeBadge("overall", index)}
-                      </td>
-                      <td className={`px-2 py-2 align-top ${cell("potential") ?? ""}`}>
+                      </div>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("potential") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">POT</span>
                         {isYouth && (draft.potential_min != null || draft.potential_max != null) ? (
                           <div className="flex items-center gap-1">
                             {(["potential_min", "potential_max"] as const).map((key, i) => (
@@ -1066,31 +1085,36 @@ function ImportPage() {
                           numberField(index, "potential", draft)
                         )}
                         {changeBadge("potential", index)}
-                      </td>
-                      <td className={`px-2 py-2 align-top ${cell("age") ?? ""}`}>
+                      </div>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("age") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">Age</span>
                         {numberField(index, "age", draft)}
                         {changeBadge("age", index)}
-                      </td>
-                      <td className={`px-2 py-2 align-top ${cell("market_value") ?? ""}`}>
+                      </div>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("market_value") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">Value</span>
                         {numberField(index, "market_value", draft)}
                         {changeBadge("market_value", index)}
-                      </td>
-                      <td className={`px-2 py-2 align-top ${cell("wage") ?? ""}`}>
+                      </div>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("wage") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">Wage</span>
                         {numberField(index, "wage", draft)}
                         {changeBadge("wage", index)}
-                      </td>
-                      <td className={`px-2 py-2 align-top ${cell("contract_until") ?? ""}`}>
+                      </div>
+                      <div className={`min-w-0 px-2 py-2 align-top ${cell("contract_until") ?? ""}`}>
+                        <span className="mb-2 block text-[13px] text-ov-muted">Contract</span>
                         <Input
-                          className="h-10 w-24 rounded-xl border-ov-line bg-transparent text-base sm:text-[15px]"
+                          aria-label="Contract" className="h-11 w-full rounded-xl border-ov-line bg-transparent text-base sm:text-[15px]"
                           value={draft.contract_until ?? ""}
                           onChange={(event) =>
                             patchDraft(index, { contract_until: event.target.value || null })
                           }
                         />
                         {changeBadge("contract_until", index)}
-                      </td>
+                      </div>
 
-                      <td className="px-2 py-2 align-top text-right">
+                      <div className="col-span-2 flex items-center justify-between sm:col-span-3">
+                        <button type="button" className={OUTLINE} onClick={() => setEditingRow(null)}>Done</button>
                         <button
                           type="button"
                           aria-label={`Remove ${draft.name}`}
@@ -1103,13 +1127,12 @@ function ImportPage() {
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                         </button>
-                      </td>
-                    </tr>
+                      </div>
+                    </div>}
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+          </ul>
         </section>
       )}
 

@@ -13,13 +13,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Free to use. Take photos of your FC 26 squad screen, let the app read every player and keep track of growth, contracts and gaps in the squad.",
+          "Free to use. Take photos of your FC 26 squad screen, review the player data read by AI and plan your squad, contracts and transfers.",
       },
       { property: "og:title", content: "Career Chronicles — FC 26 Career Mode assistant" },
       {
         property: "og:description",
         content:
-          "Photos in, squad data out. Free to use. Track player growth, contract expiry and weaknesses in your FC 26 career.",
+          "Photos in, squad data out. Free to use. Review your squad, check contract expiry and plan tactics and transfers in your FC 26 career.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -45,8 +45,8 @@ const previewPlayers = [
 const steps = [
   { title: "Take photos", text: "Photograph the Status and Finance tabs of your squad screen. TV photos work." },
   { title: "Choose them from your photos", text: "Add up to 10 at a time. You can lock your phone while they are read." },
-  { title: "Review and save", text: "Name, position, OVR, age, value, wage and contract are filled in for every player." },
-  { title: "Run your club", text: "See what the squad needs, set your lineup, plan transfers and follow growth each season." },
+  { title: "Review and save", text: "Check the player data read from your photos and correct any missing or uncertain values before saving." },
+  { title: "Run your club", text: "See what the squad needs, set your lineup, plan transfers and check contracts." },
 ];
 
 function scrollToHow(e: React.MouseEvent) {
@@ -116,7 +116,7 @@ function Landing() {
               Manage your career outside the game.
             </h1>
             <p className="mt-6 max-w-md text-[17px] leading-relaxed text-ov-muted">
-              Take photos of your squad screen. The app reads every player for you.
+              Take photos of your squad screen. Review the player data read by AI, then save your squad.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               {start(primaryBtn)}

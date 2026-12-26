@@ -91,7 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Turn Career Mode screenshots into an organised squad, track player growth, plan tactics and manage every season.",
+          "Turn Career Mode screenshots into an organised squad, review player data, plan tactics and manage transfers.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -33,7 +33,7 @@
 - [x] Compare before/after on iPhone and desktop; check navigation and accessibility.
 - [x] Overview approved as the design reference; "below club level" wording, league dot removed.
 - [x] Stage two: Squad, Tactics, Transfers, header, bottom navigation, dialogs, menus and notifications (waiting for user approval).
-- [x] Stage three: Import, Academy, Challenges, My careers, player page, login and landing page, iPhone first (waiting for user approval).
+- [x] Stage three: Import, Academy, Challenges, My careers, player page, login and landing page, iPhone first (approved).
 - [x] Five-item phone navigation with Import as a button on Squad; "Sign in" and "Get started" on the landing page; Avg. OVR without loaned-out players; latest import date in Snapshots.
 
 ## Tactics touch and loading fixes
@@ -54,3 +54,8 @@
 - [x] Broken names: full count 2,310 (the first scan missed other scripts); repaired shared FC names only, including Gayà and Kostić.
 - [x] Explain 14 unmatched players by reason; preserve exact surname candidates ahead of the loose-search cap.
 - [x] Verified automatic database-to-reader delivery with the browser closed on the published app; the user confirmed 39 correct players on a real iPhone.
+
+## Final pre-publish changes
+- [x] Compact tappable Import review, missing/uncertain first with a count; test phone and desktop in a temporary career.
+- [x] Restyle Privacy and Terms without changing text; report photo/AI/storage/retention gaps and suggest wording for approval.
+- [x] Check landing-page promises and remove overclaims; do not publish.
