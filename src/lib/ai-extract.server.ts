@@ -1,8 +1,7 @@
+import { streamChatCompletion, GatewayError } from "@lovable.dev/ai-gateway";
 import { normalizePosition } from "./football";
 import { normalizeContract, normalizeSquadRole } from "./import-photos";
 
-const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-3.7-flash";
 
 export type ExtractedPlayer = {
   name: string;
@@ -69,59 +68,39 @@ No explanation, no markdown code block.`;
 export async function extractPlayersFromImage(
   dataUrl: string,
 ): Promise<{ players: ExtractedPlayer[]; raw: unknown }> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("AI is not configured for this project.");
-
-  const response = await fetch(GATEWAY_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Lovable-API-Key": apiKey,
-    },
-    body: JSON.stringify({
-      model: MODEL,
+  let content = "";
+  let finished = false;
+  try {
+    const stream = await streamChatCompletion({
+      model: "google/gemini-3.7-flash",
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Read all players and their data from this screenshot.",
-            },
-            { type: "image_url", image_url: { url: dataUrl } },
-          ],
-        },
+        { role: "user", content: [
+          { type: "text", text: "Read all players and their data from this screenshot." },
+          { type: "image_url", image_url: { url: dataUrl } },
+        ] },
       ],
-    }),
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    let message = body;
-    try {
-      const parsed = JSON.parse(body) as { error?: { message?: string }; message?: string };
-      message = parsed.error?.message ?? parsed.message ?? body;
-    } catch {
-      /* keep raw body */
+    });
+    for await (const event of stream) {
+      const choice = event.choices?.[0];
+      if (!choice) continue;
+      if (choice.delta.refusal || choice.finish_reason === "content_filter") {
+        throw new Error("AI refused to read this photo. Choose a different photo.");
+      }
+      content += choice.delta.content ?? "";
+      if (choice.finish_reason === "stop") finished = true;
     }
-    if (response.status === 429) {
-      throw new Error("Too many requests to the AI right now. Try again in a moment.");
+  } catch (error) {
+    if (error instanceof GatewayError) {
+      console.error("[import] gateway error", error.code, error.httpStatus, error.ids);
+      if (error.httpStatus === 429) throw new Error("Too many requests to the AI right now. Try again in a moment.");
+      if (error.httpStatus === 402) throw new Error("AI credits are exhausted. Try again after credits are restored.");
+      if (error.httpStatus === 403) throw new Error("AI is blocked for this workspace. Restore access before trying again.");
     }
-    if (response.status === 402) {
-      throw new Error(`AI credits are exhausted: ${message}`);
-    }
-    if (response.status === 403) {
-      throw new Error(`AI is blocked for this workspace: ${message}`);
-    }
-    throw new Error(`AI error (${response.status}): ${message}`);
+    throw error;
   }
-
-  const payload = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const content = payload.choices?.[0]?.message?.content ?? "";
+  if (!finished) throw new Error("AI did not finish reading this photo. Try again.");
   const cleaned = content
     .trim()
     .replace(/^```(?:json)?/i, "")

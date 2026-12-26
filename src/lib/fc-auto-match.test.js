@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ageSupports, careerAgeBaseline, decideMatch, nameFit, resolveSharedMatches, reviewFlags } from "./fc-auto-match";
+import { exactSurnameFilters, ageSupports, careerAgeBaseline, decideMatch, nameFit, resolveSharedMatches, reviewFlags } from "./fc-auto-match";
 import { findMatchingPlayerIndex } from "./player-matching";
 
 const isaac = { id: "fc-isaac", short_name: "I. Fletcher", long_name: "Isaac Andrew Fletcher", age: 23, positions: ["CM", "CAM"], overall: 62 };
@@ -228,5 +228,17 @@ describe("bare surname with exactly one namesake at the career's club", () => {
   test("the save's head start can be measured on club namesakes", () => {
     expect(headStartSample(row, [mount, otherMount], club)).toBe(1);
     expect(headStartSample({ ...row, originalSquad: false }, [mount], club)).toBeNull();
+  });
+});
+
+describe("surname search does not lose valid players behind the loose-search cap", () => {
+  for (const name of ["Harry Amass", "S. Baidoo", "Y. Bonny"]) {
+    test(name + " retains its full surname", () => {
+      const surname = name.split(" ").at(-1);
+      expect(exactSurnameFilters(name)).toBe(`short_name.ilike.%${surname}%,long_name.ilike.%${surname}%`);
+    });
+  }
+  test("Yıldız is searched as written as well as normalized, never only wildcards", () => {
+    expect(exactSurnameFilters("K. Yıldız")).toBe("short_name.ilike.%Yıldız%,long_name.ilike.%Yıldız%,short_name.ilike.%yildiz%,long_name.ilike.%yildiz%");
   });
 });

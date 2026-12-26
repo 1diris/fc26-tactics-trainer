@@ -69,5 +69,5 @@ export function importStatusLabel(
 
 /** Errors that stop the rest of the round instead of failing photo after photo. */
 export function stopsQueue(message: string): boolean {
-  return /^(Too many requests|AI credits are exhausted|AI is blocked)/.test(message);
+  return /^(Too many requests|AI credits are exhausted|AI is blocked|AI refused)/.test(message);
 }

@@ -64,6 +64,34 @@
       "when": 1798278714091,
       "tag": "0008_claim_checks_photo_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798280370342,
+      "tag": "0009_repair_encoded_player_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798280422628,
+      "tag": "0010_background_reader_addresses_and_season",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798280512280,
+      "tag": "0011_repair_mixed_and_trimmed_accents",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798280557186,
+      "tag": "0012_repair_stripped_multibyte_spaces",
+      "breakpoints": true
     }
   ]
 }

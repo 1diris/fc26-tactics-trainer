@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   careerAgeBaseline,
   decideMatch,
+  exactSurnameFilters,
   headStartSample,
   nameFit,
   nameTokens,
@@ -196,6 +197,13 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
       const pattern = loose(lastName);
       const columns = "id, short_name, long_name, overall, age, positions, nationality_name, club_name";
 
+      // Exact written surnames first: the loose accent search can match
+      // thousands of rows and its cap must not hide a real namesake.
+      const { data: exact } = await supabase
+        .from("fc_players")
+        .select(columns)
+        .or(exactSurnameFilters(player.name))
+        .limit(300);
       const { data: found } = await supabase
         .from("fc_players")
         .select(columns)
@@ -210,7 +218,7 @@ export const autoMatchSquad = createServerFn({ method: "POST" })
             .or(`short_name.ilike.%${pattern}%,long_name.ilike.%${pattern}%`)
             .limit(100)
         : { data: [] };
-      const candidates = [...new Map([...(found ?? []), ...(atClub ?? [])].map((row) => [row.id, row])).values()];
+      const candidates = [...new Map([...(exact ?? []), ...(found ?? []), ...(atClub ?? [])].map((row) => [row.id, row])).values()];
       candidatesByPlayer.set(player.id, candidates);
 
       // A first import has no links to measure the save's head start on, so

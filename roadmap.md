@@ -49,5 +49,7 @@
 - [x] Upload first, read on the server in the background; resume or "Try again" for interrupted uploads.
 - [x] "Processing" for more than 10 minutes becomes Failed with "Try again".
 - [x] "Choose from photos" on touch; unknown POT as "–"; empty positions on Tactics; €1.07bn and €2.4m/wk; contract sorting.
-- [ ] Verify in a temporary career on desktop and iPhone, then delete it.
-- [ ] Broken names in the player database: 69 found, waiting for the user's go-ahead before changing data.
+- [x] Verify in temporary careers on desktop and iPhone, then delete them and their stored photos.
+- [x] Broken names: full count 2,310 (the first scan missed other scripts); repaired shared FC names only, including Gayà and Kostić.
+- [x] Explain 14 unmatched players by reason; preserve exact surname candidates ahead of the loose-search cap.
+- [ ] Verify automatic database-to-reader delivery with the browser closed on the published app (waits on publishing; the preview rejects external callbacks with 401). Direct reader, idempotence, 10-minute failure, retry and recovery checks passed.

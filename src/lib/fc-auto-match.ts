@@ -479,3 +479,11 @@ export function reviewFlags(players: readonly LinkedPlayer[]): Map<string, strin
   }
   return flags;
 }
+
+/** Keep the written surname in a first search, before the broad accent fallback. */
+export function exactSurnameFilters(name: string): string {
+  const written = (name.trim().split(/\s+/).at(-1) ?? "").replace(/[^\p{L}\p{N}-]/gu, "");
+  const normalized = nameTokens(name).at(-1) ?? "";
+  return [written, normalized].filter((part, index, all) => part && all.findIndex((candidate) => candidate.toLowerCase() === part.toLowerCase()) === index)
+    .flatMap((part) => [`short_name.ilike.%${part}%`, `long_name.ilike.%${part}%`]).join(",");
+}

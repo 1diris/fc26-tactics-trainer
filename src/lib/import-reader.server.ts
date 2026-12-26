@@ -6,7 +6,7 @@ import { stopsQueue } from "./import-batch";
 const BUCKET = "career-screenshots";
 
 type Client = SupabaseClient<Database>;
-type ClaimedImport = { id: string; storage_path: string; batch_id: string | null; user_id: string; career_id: string };
+type ClaimedImport = { id: string; storage_path: string; batch_id: string | null; user_id: string; career_id: string; attempts: number };
 
 /**
  * Reads one photo that the caller has already claimed (status "processing")
@@ -44,6 +44,7 @@ export async function readClaimedImport(client: Client, row: ClaimedImport): Pro
         player_count: players.length,
       })
       .eq("id", row.id)
+      .eq("attempts", row.attempts)
       .eq("status", "processing");
     if (error) throw new Error(error.message);
   } catch (error) {
@@ -62,6 +63,7 @@ export async function readClaimedImport(client: Client, row: ClaimedImport): Pro
       .from("screenshot_imports")
       .update({ status: "failed", error_message: message })
       .eq("id", row.id)
+      .eq("attempts", row.attempts)
       .eq("status", "processing");
   }
 }

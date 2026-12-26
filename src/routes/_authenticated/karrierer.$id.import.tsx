@@ -368,6 +368,7 @@ function ImportPage() {
       const current = await queryClient.fetchQuery({ ...importBatchQuery(id), staleTime: 0 });
       const batchId = current.batchId ?? newBatchId.current ?? crypto.randomUUID();
       newBatchId.current = batchId;
+      const sent: { key: string; path: string; name: string; mimeType: string }[] = [];
 
       for (;;) {
         const job = uploadsRef.current.find(
@@ -384,20 +385,21 @@ function ImportPage() {
             .upload(path, file, { contentType: job.mimeType, upsert: false });
           // "Already exists" means an earlier, interrupted try did get the file there.
           if (uploadError && !/exists|duplicate/i.test(uploadError.message)) throw new Error(uploadError.message);
-          await queuePhotos({
-            data: {
-              careerId: id,
-              seasonId: activeSeason.id,
-              batchId,
-              photos: [{ path, name: job.name, mimeType: job.mimeType }],
-            },
-          });
-          pendingFiles.current.delete(job.key);
-          setUploads((list) => list.filter((entry) => entry.key !== job.key));
-          void queryClient.invalidateQueries({ queryKey: batchKey });
+          sent.push({ key: job.key, path, name: job.name, mimeType: job.mimeType });
         } catch (error) {
           const message = readableError(error);
           setUploads((list) => list.map((entry) => (entry.key === job.key ? { ...entry, error: message } : entry)));
+        }
+      }
+      // Upload the whole selection first. Only then hand its photos to the
+      // background reader, so no AI call depends on the upload requests.
+      if (sent.length > 0) {
+        for (let offset = 0; offset < sent.length; offset += MAX_FILES) {
+          const group = sent.slice(offset, offset + MAX_FILES);
+          await queuePhotos({ data: { careerId: id, seasonId: activeSeason.id, batchId, photos: group.map(({ key: _key, ...photo }) => photo) } });
+          const sentKeys = new Set(group.map((photo) => photo.key));
+          for (const key of sentKeys) pendingFiles.current.delete(key);
+          setUploads((list) => list.filter((entry) => !sentKeys.has(entry.key)));
         }
       }
     } catch (error) {
