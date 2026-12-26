@@ -19,6 +19,7 @@ import {
   type DraftResolution,
 } from "@/lib/player-matching";
 import { missingFromImport } from "@/lib/missing-players";
+import { isOnLoan, missingOvrMessage, suggestTarget, unreadPhotosMessage } from "@/lib/import-photos";
 import { diffCounts, diffDrafts, type DiffField } from "@/lib/import-diff";
 import { formatMoney, formatWage } from "@/lib/football";
 import { PositionSelect } from "@/components/position-select";
@@ -56,19 +57,22 @@ type Draft = PlayerInput & {
   target?: "squad" | "youth";
 };
 
-/** Talents are recognised by age 13-18, POT range or the AI's academy hint. */
-function suggestTarget(draft: Draft): "squad" | "youth" {
-  if (draft.target) return draft.target;
-  if (draft.is_youth) return "youth";
-  if (typeof draft.age === "number" && draft.age >= 13 && draft.age <= 18) return "youth";
-  if (
-    typeof draft.potential_min === "number" &&
-    typeof draft.potential_max === "number" &&
-    draft.potential_max > draft.potential_min
-  ) {
-    return "youth";
+/** A photo that was chosen but has not been read yet. */
+type UnreadPhoto = {
+  key: string;
+  name: string;
+  /** Set once the photo is uploaded, so a retry only has to read it. */
+  path: string | null;
+  mimeType: string;
+  error: string;
+};
+
+function readableError(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (!message || /load failed|failed to fetch|network|aborted|cancell?ed/i.test(message)) {
+    return "The connection was interrupted.";
   }
-  return "squad";
+  return message;
 }
 
 function ImportPage() {
@@ -92,6 +96,12 @@ function ImportPage() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [onlyChanges, setOnlyChanges] = useState(false);
   const [removeIds, setRemoveIds] = useState<Set<string>>(new Set());
+  const [keepIds, setKeepIds] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState<UnreadPhoto[]>([]);
+  const [photoTotal, setPhotoTotal] = useState(0);
+  // Chosen files wait here until they are uploaded, so "Try again" can resend them.
+  const pendingFiles = useRef(new Map<string, File>());
+  const photoTotalRef = useRef(0);
 
   const seasons = sortedSeasons(data.seasons);
   const activeSeason =
@@ -146,14 +156,34 @@ function ImportPage() {
   const diffs = diffDrafts(withTarget, data.players, data.snapshots, activeSeason?.id ?? null, resolutions);
   const counts = diffCounts(diffs.filter((_, i) => withTarget[i]?.target !== "youth"));
   const hasExistingSquad = data.players.length > 0;
-  const missingPlayers = drafts ? missingFromImport(data.players, resolutions) : [];
-  const toggleRemove = (pid: string) =>
-    setRemoveIds((prev) => {
+  // With a photo still unread, "not found" would be a guess: wait until every photo is in.
+  const missingPlayers =
+    drafts && drafts.length > 0 && failed.length === 0 && !uploading
+      ? missingFromImport(data.players, resolutions)
+      : [];
+  const answerMissing = (pid: string, answer: "sold" | "here") => {
+    const move = (prev: Set<string>, add: boolean) => {
       const next = new Set(prev);
-      if (next.has(pid)) next.delete(pid);
-      else next.add(pid);
+      if (add) next.add(pid);
+      else next.delete(pid);
       return next;
-    });
+    };
+    setRemoveIds((prev) => move(prev, answer === "sold"));
+    setKeepIds((prev) => move(prev, answer === "here"));
+  };
+  // A player with no OVR in the photos and none saved earlier needs the Status photo.
+  const savedOvr = new Set(
+    data.snapshots
+      .filter((snapshot) => snapshot.season_id === activeSeason?.id && snapshot.overall != null)
+      .map((snapshot) => snapshot.player_id),
+  );
+  const noOvrCount = withTarget.filter((draft, index) => {
+    if (draft.target === "youth" || draft.overall != null) return false;
+    const playerId = diffs[index]?.playerId;
+    return !playerId || !savedOvr.has(playerId);
+  }).length;
+  const noOvrWarning = missingOvrMessage(noOvrCount);
+  const unreadWarning = unreadPhotosMessage(failed.length, photoTotal);
 
   const formatDiffValue = (field: DiffField, value: string | number | null) => {
     if (value === null || value === "") return "–";
@@ -193,10 +223,19 @@ function ImportPage() {
     const stored = window.sessionStorage.getItem(storageKey);
     if (!stored) return;
     try {
-      const parsed = JSON.parse(stored) as { drafts?: Draft[]; importId?: string | null };
-      if (Array.isArray(parsed.drafts) && parsed.drafts.length > 0) {
-        setDrafts(parsed.drafts);
+      const parsed = JSON.parse(stored) as {
+        drafts?: Draft[];
+        importId?: string | null;
+        failed?: UnreadPhoto[];
+        photoTotal?: number;
+      };
+      const unread = Array.isArray(parsed.failed) ? parsed.failed : [];
+      if ((Array.isArray(parsed.drafts) && parsed.drafts.length > 0) || unread.length > 0) {
+        setDrafts(Array.isArray(parsed.drafts) && parsed.drafts.length > 0 ? parsed.drafts : null);
         setImportId(parsed.importId ?? null);
+        setFailed(unread);
+        photoTotalRef.current = typeof parsed.photoTotal === "number" ? parsed.photoTotal : unread.length;
+        setPhotoTotal(photoTotalRef.current);
       }
     } catch {
       window.sessionStorage.removeItem(storageKey);
@@ -205,12 +244,93 @@ function ImportPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (drafts && drafts.length > 0) {
-      window.sessionStorage.setItem(storageKey, JSON.stringify({ drafts, importId }));
+    if ((drafts && drafts.length > 0) || failed.length > 0) {
+      window.sessionStorage.setItem(storageKey, JSON.stringify({ drafts, importId, failed, photoTotal }));
     } else {
       window.sessionStorage.removeItem(storageKey);
     }
-  }, [drafts, importId, storageKey]);
+  }, [drafts, importId, failed, photoTotal, storageKey]);
+
+  /**
+   * Uploads and reads the given photos. A photo that fails stays in the unread
+   * list with "Try again"; nothing can be saved while that list has entries.
+   */
+  const readPhotos = async (jobs: UnreadPhoto[], keepUnread: UnreadPhoto[]) => {
+    if (jobs.length === 0 || !activeSeason) return;
+    setUploading(true);
+    setProgress({ done: 0, total: jobs.length });
+    let collected: Draft[] = drafts ?? [];
+    let lastImportId = importId;
+    const unread: UnreadPhoto[] = [...keepUnread];
+    // Keep the screen awake: when the phone locks or the app is left, the
+    // photo being read is cut off.
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    try {
+      if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+    } catch {
+      wakeLock = null;
+    }
+
+    try {
+      const { data: session } = await supabase.auth.getUser();
+      const userId = session.user?.id;
+      if (!userId) throw new Error("You are not logged in.");
+
+      for (const [index, job] of jobs.entries()) {
+        let path = job.path;
+        try {
+          if (!path) {
+            const file = pendingFiles.current.get(job.key);
+            if (!file) throw new Error("Choose this photo again.");
+            const extension = file.name.split(".").pop() ?? "png";
+            const target = `${userId}/${id}/${Date.now()}-${index}.${extension}`;
+            const { error: uploadError } = await supabase.storage
+              .from("career-screenshots")
+              .upload(target, file, { contentType: file.type, upsert: false });
+            if (uploadError) throw new Error(uploadError.message);
+            path = target;
+          }
+
+          const result = await analyze({
+            data: { careerId: id, seasonId: activeSeason.id, storagePath: path, mimeType: job.mimeType },
+          });
+          lastImportId = result.importId;
+          pendingFiles.current.delete(job.key);
+          // Rows are tagged with their screenshot: two rows from one screenshot
+          // are two players, and a repeat is only merged when the numbers agree.
+          const shot = path;
+          collected = mergeImportRows<Draft>(
+            collected,
+            (result.players as Draft[]).map((player) => ({ ...player, shots: [shot] })),
+          );
+          setDrafts(collected);
+          if (result.players.length === 0) {
+            unread.push({ ...job, path, error: "No players were found in this photo." });
+          }
+        } catch (error) {
+          unread.push({ ...job, path, error: readableError(error) });
+        } finally {
+          setProgress({ done: index + 1, total: jobs.length });
+          setFailed([...unread, ...jobs.slice(index + 1)]);
+        }
+      }
+
+      setImportId(lastImportId);
+      setFailed(unread);
+      const message = unreadPhotosMessage(unread.length, photoTotalRef.current);
+      if (message) toast.error(`${message}. Try again before saving.`);
+      else if (collected.length > 0) toast.success(`${collected.length} players in the list. Review them and save.`);
+      void imports.refetch();
+    } catch (error) {
+      setFailed([...unread, ...jobs.filter((job) => !unread.some((entry) => entry.key === job.key))]);
+      toast.error(error instanceof Error ? error.message : "Analysis failed.");
+    } finally {
+      void wakeLock?.release().catch(() => undefined);
+      setUploading(false);
+      setProgress(null);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
 
   const handleFiles = async (fileList: FileList | null) => {
     const files = Array.from(fileList ?? []);
@@ -220,74 +340,41 @@ function ImportPage() {
     if (files.length > MAX_FILES) {
       toast.error(`You can analyse ${MAX_FILES} screenshots at a time — the first ${MAX_FILES} will be used.`);
     }
+    const stamp = Date.now();
+    const jobs: UnreadPhoto[] = selected.map((file, index) => {
+      const key = `${stamp}-${index}`;
+      pendingFiles.current.set(key, file);
+      return { key, name: file.name, path: null, mimeType: file.type || "image/png", error: "" };
+    });
+    photoTotalRef.current = photoTotal + jobs.length;
+    setPhotoTotal(photoTotalRef.current);
+    await readPhotos(jobs, failed);
+  };
 
-    setUploading(true);
-    setProgress({ done: 0, total: selected.length });
-    let collected: Draft[] = drafts ?? [];
-    let lastImportId = importId;
-    let failures = 0;
+  const retryUnread = () => void readPhotos(failed, []);
 
-    try {
-      const { data: session } = await supabase.auth.getUser();
-      const userId = session.user?.id;
-      if (!userId) throw new Error("You are not logged in.");
+  const skipUnread = () => {
+    for (const entry of failed) pendingFiles.current.delete(entry.key);
+    photoTotalRef.current = Math.max(0, photoTotal - failed.length);
+    setPhotoTotal(photoTotalRef.current);
+    setFailed([]);
+  };
 
-      for (const [index, file] of selected.entries()) {
-        try {
-          const extension = file.name.split(".").pop() ?? "png";
-          const path = `${userId}/${id}/${Date.now()}-${index}.${extension}`;
-          const { error: uploadError } = await supabase.storage
-            .from("career-screenshots")
-            .upload(path, file, { contentType: file.type, upsert: false });
-          if (uploadError) throw new Error(uploadError.message);
-
-          const result = await analyze({
-            data: {
-              careerId: id,
-              seasonId: activeSeason.id,
-              storagePath: path,
-              mimeType: file.type || "image/png",
-            },
-          });
-          lastImportId = result.importId;
-          // Rows are tagged with their screenshot: two rows from one screenshot
-          // are two players, and a repeat is only merged when the numbers agree.
-          collected = mergeImportRows<Draft>(
-            collected,
-            (result.players as Draft[]).map((player) => ({ ...player, shots: [path] })),
-          );
-          setDrafts(collected);
-        } catch (error) {
-          failures += 1;
-          toast.error(
-            `${file.name}: ${error instanceof Error ? error.message : "analysis failed"}`,
-          );
-        } finally {
-          setProgress({ done: index + 1, total: selected.length });
-        }
-      }
-
-      setImportId(lastImportId);
-      if (collected.length === 0) {
-        toast.error("AI could not find any players. Try clearer screenshots.");
-      } else {
-        toast.success(
-          `${collected.length} players in the list${failures > 0 ? ` (${failures} images failed)` : ""}. Review them and save.`,
-        );
-      }
-      void imports.refetch();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Analysis failed.");
-    } finally {
-      setUploading(false);
-      setProgress(null);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+  const clearReview = () => {
+    pendingFiles.current.clear();
+    photoTotalRef.current = 0;
+    setDrafts(null);
+    setImportId(null);
+    setFailed([]);
+    setPhotoTotal(0);
+    setRemoveIds(new Set());
+    setKeepIds(new Set());
   };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!activeSeason || !drafts) throw new Error("No data to save.");
+      if (failed.length > 0) throw new Error(`${unreadWarning ?? "A photo could not be read"}. Try again before saving.`);
       if (needChoice > 0) throw new Error("Choose a player for the marked rows before saving.");
       let squadResult = { created: 0, updated: 0, removed: 0 };
       const removePlayerIds = missingPlayers.filter((p) => removeIds.has(p.id)).map((p) => p.id);
@@ -345,9 +432,7 @@ function ImportPage() {
       void queryClient.invalidateQueries({ queryKey: ["youth", id] });
       const squadTotal = result.squad.created + result.squad.updated;
       const youthTotal = result.youth.created + result.youth.updated;
-      setDrafts(null);
-      setImportId(null);
-      setRemoveIds(new Set());
+      clearReview();
       if (result.squad.removed > 0) toast.success(`${result.squad.removed} players removed from the squad.`);
       toast.success(
         `Squad: ${result.squad.created} new, ${result.squad.updated} updated · Academy: ${result.youth.created} new, ${result.youth.updated} updated.`,
@@ -395,10 +480,11 @@ function ImportPage() {
   const CARD = "rounded-2xl border border-ov-border bg-ov-card";
 
   const tips = [
-    "Use the in-game squad screen with OVR and POT visible",
-    "Take a screenshot, not a photo of the TV",
+    "Add the Status tab for OVR and the Finance tab for value, wage and contract",
+    "A screenshot or a photo of the TV both work",
     "Upload several images to cover the whole squad",
   ];
+  const saveBlocked = saveMutation.isPending || needChoice > 0 || failed.length > 0 || uploading;
 
   return (
     <div className={`space-y-6 text-ov-text ${drafts && drafts.length > 0 ? "pb-24" : ""}`}>
@@ -406,6 +492,39 @@ function ImportPage() {
         <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">Import</h1>
         <p className="mt-1 text-sm text-ov-muted">Upload squad screenshots to create a new snapshot</p>
       </div>
+
+      {unreadWarning && !uploading && (
+        <div
+          role="alert"
+          className="grid gap-3 rounded-2xl border border-amber-400/40 bg-ov-card px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-amber-400">{unreadWarning}</p>
+            <ul className="mt-1 space-y-0.5 text-xs text-ov-muted">
+              {failed.map((entry) => (
+                <li key={entry.key} className="truncate">
+                  {entry.name}
+                  {entry.error ? ` — ${entry.error}` : ""}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-ov-muted">Nothing can be saved until every photo is read or skipped.</p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className={`${PRIMARY} min-h-11`} onClick={retryUnread}>
+              Try again
+            </button>
+            <button
+              type="button"
+              className={`${OUTLINE} min-h-11`}
+              aria-label="Skip the unread photos"
+              onClick={skipUnread}
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-6">
@@ -481,9 +600,10 @@ function ImportPage() {
               )}
             </div>
             <p className="mt-4 text-xs text-ov-muted">
-              Use the squad screen in FC 26, where name, position, OVR, potential, age, value, wage
-              and contract are visible. Up to {MAX_FILES} screenshots at a time — players with the
-              same name are merged into one approval list.
+              Use the squad screen in FC 26: the Status tab shows OVR and squad role, the Finance
+              tab shows value, wage and contract. Up to {MAX_FILES} screenshots or TV photos at a
+              time — the two tabs are merged per player into one approval list. Keep this page
+              open until every photo is read.
             </p>
             {hasExistingSquad && (
               <p className="mt-2 text-xs text-ov-muted">
@@ -600,6 +720,11 @@ function ImportPage() {
                 <span className="text-ov-muted"> · </span>
                 <span className="font-medium text-violet-400">{youthDrafts.length} to the academy</span>
               </p>
+              {noOvrWarning && (
+                <p className="mt-2 text-sm font-medium text-amber-400" role="status">
+                  {noOvrWarning}
+                </p>
+              )}
               {needChoice > 0 && (
                 <p className="mt-2 text-sm font-medium text-amber-400" role="status">
                   {needChoice === 1 ? "1 player needs" : `${needChoice} players need`} your choice — pick the
@@ -626,14 +751,14 @@ function ImportPage() {
               <button
                 type="button"
                 className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm font-medium text-ov-muted hover:text-ov-text"
-                onClick={() => setDrafts(null)}
+                onClick={clearReview}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className={PRIMARY}
-                disabled={saveMutation.isPending || needChoice > 0}
+                disabled={saveBlocked}
                 onClick={() => saveMutation.mutate()}
               >
                 {saveMutation.isPending ? "Saving…" : "Save"}
@@ -642,37 +767,52 @@ function ImportPage() {
           </div>
 
           {missingPlayers.length > 0 && (
-            <div className="border-b border-ov-line px-4 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium">Not in this upload ({missingPlayers.length})</p>
-                  <p className="text-xs text-ov-muted">
-                    Tick the players who have left the club. They are removed from the squad when you save.
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" className={OUTLINE} onClick={() => setRemoveIds(new Set(missingPlayers.map((p) => p.id)))}>
-                    Select all
-                  </button>
-                  <button type="button" className={OUTLINE} onClick={() => setRemoveIds(new Set())}>
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+            <div className="border-b border-ov-line px-5 py-4" role="group" aria-label="Players not found in the photos">
+              <p className="text-sm font-medium">
+                {missingPlayers.length} squad {missingPlayers.length === 1 ? "player was" : "players were"} not found in the photos
+              </p>
+              <p className="mt-1 text-xs text-ov-muted">
+                Sold or still here? Nobody is removed unless you choose Sold.
+              </p>
+              <ul className="mt-2 divide-y divide-ov-line">
                 {missingPlayers.map((player) => {
-                  const checked = removeIds.has(player.id);
+                  const sold = removeIds.has(player.id);
+                  const here = keepIds.has(player.id);
+                  const choice = (active: boolean, danger: boolean) =>
+                    `inline-flex min-h-11 items-center rounded-[10px] border px-3 text-sm font-medium ${
+                      active
+                        ? danger
+                          ? "border-ov-warn text-ov-warn"
+                          : "border-ov-text text-ov-text"
+                        : "border-ov-line text-ov-muted hover:text-ov-text"
+                    }`;
                   return (
-                    <label
-                      key={player.id}
-                      className={`inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-sm ${checked ? "border-destructive text-destructive" : "border-ov-line text-ov-text"}`}
-                    >
-                      <input type="checkbox" checked={checked} onChange={() => toggleRemove(player.id)} />
-                      {player.name}
-                    </label>
+                    <li key={player.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2">
+                      <span className="min-w-0 truncate text-sm">{player.name}</span>
+                      <span className="flex shrink-0 gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={sold}
+                          aria-label={`${player.name}: sold`}
+                          className={choice(sold, true)}
+                          onClick={() => answerMissing(player.id, "sold")}
+                        >
+                          Sold
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={here}
+                          aria-label={`${player.name}: still here`}
+                          className={choice(here, false)}
+                          onClick={() => answerMissing(player.id, "here")}
+                        >
+                          Still here
+                        </button>
+                      </span>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </div>
           )}
 
@@ -797,6 +937,20 @@ function ImportPage() {
                             )}
                           </div>
                         )}
+                        {!isYouth && (
+                          <label className="mt-1.5 flex min-h-6 w-40 items-center gap-2 text-[11px] text-ov-muted">
+                            <input
+                              type="checkbox"
+                              checked={isOnLoan(draft.stats)}
+                              onChange={(event) =>
+                                patchDraft(index, { stats: { ...(draft.stats ?? {}), on_loan: event.target.checked } })
+                              }
+                            />
+                            <span className="truncate">
+                              On loan
+                            </span>
+                          </label>
+                        )}
                         {!isNew && diff?.playerName && diff.playerName !== draft.name && (
                           <div className="mt-1 text-[11px] text-ov-muted">
                             matches {diff.playerName}
@@ -908,7 +1062,9 @@ function ImportPage() {
                     ? `Saved · ${row.player_count ?? 0} players`
                     : row.status === "failed"
                       ? `Failed · ${row.error_message ?? "unknown error"}`
-                      : `${row.status} · ${row.player_count ?? 0} players`}
+                      : row.status === "processing"
+                        ? "Interrupted · photo was not read"
+                        : `${row.status} · ${row.player_count ?? 0} players`}
                 </span>
               </li>
             ))}
@@ -919,15 +1075,17 @@ function ImportPage() {
       {drafts && drafts.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ov-border bg-ov-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] backdrop-blur">
           <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
-            <span className={`text-sm ${needChoice > 0 ? "text-amber-400" : "text-ov-muted"}`}>
-              {needChoice > 0
+            <span className={`text-sm ${needChoice > 0 || failed.length > 0 ? "text-amber-400" : "text-ov-muted"}`}>
+              {unreadWarning
+                ? `${unreadWarning} — try again to save`
+                : needChoice > 0
                 ? `Choose a player for ${needChoice} ${needChoice === 1 ? "row" : "rows"} to save`
                 : `${squadDrafts.length} to the squad · ${youthDrafts.length} to the academy — not saved yet`}
             </span>
             <button
               type="button"
               className={PRIMARY}
-              disabled={saveMutation.isPending || needChoice > 0}
+              disabled={saveBlocked}
               onClick={() => saveMutation.mutate()}
             >
               {saveMutation.isPending ? "Saving…" : "Save"}

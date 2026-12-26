@@ -1,4 +1,5 @@
 import { KEY_POSITIONS, normalizePosition, displayPotential } from "./football";
+import { contractEndYear, isOnLoan } from "./import-photos";
 import { estimateCareerValue, originalPotential, type FcOriginal } from "./valuation";
 
 export type Season = { id: string; label: string; sort_order: number; notes: string | null };
@@ -42,7 +43,14 @@ export type SquadRow = {
   potential: number | null;
   /** Deterministic career valuation based on original value + current OVR/age. */
   estimatedValue: number | null;
+  /** Loaned out this season: still owned, but not available to pick. */
+  onLoan?: boolean;
 };
+
+/** Players who can be picked: everyone except those loaned out. */
+export function availableRows<T extends { onLoan?: boolean | undefined }>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.onLoan !== true);
+}
 
 export function sortedSeasons(seasons: Season[]): Season[] {
   return [...seasons].sort((a, b) => a.sort_order - b.sort_order);
@@ -94,6 +102,7 @@ export function buildSquad(
           position,
           fc,
         }),
+        onLoan: isOnLoan(current?.stats),
       };
     })
     .filter((row) => row.current !== null || row.previous !== null || true);
@@ -124,7 +133,7 @@ export function seasonStartYear(label: string): number | null {
 
 /** One rule for "expiring": the contract ends this season or the next. */
 export function isContractExpiring(row: SquadRow, startYear: number | null): boolean {
-  const year = contractYear(row.current?.contract_until);
+  const year = contractEndYear(row.current?.contract_until, startYear);
   return startYear !== null && year !== null && year <= startYear + 1;
 }
 

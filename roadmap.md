@@ -38,3 +38,9 @@
 ## Tactics touch and loading fixes
 - [x] Keep tap-to-choose hint on touch and drag hint on desktop.
 - [x] Prevent late tactic loads from replacing suggestions or unsaved edits; test a slow connection.
+
+## Import fixes (10 TV photos, 39 players)
+- [x] Find why two photos were never read; announce unread photos with "Try again" and block Save.
+- [x] Merge Status and Finance per player; warn when OVR is missing; accept TV photos; Danish positions.
+- [x] "Sold or still here?" for players not in the photos; "On loan" shown and excluded from lineup and needs.
+- [x] Verify the second import, iPhone layout and clean up the temporary career.

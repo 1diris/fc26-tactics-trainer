@@ -1,3 +1,4 @@
+import { squadRole } from "@/lib/import-photos";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -587,6 +588,7 @@ function SquadPage() {
                             <span className="block font-medium">{row.player.name}</span>
                             <span className="mt-1 block text-[13px] text-ov-muted">
                               {row.position ?? "Position not set"}
+                              {row.onLoan && <span> · On loan</span>}
                               {reviews.has(row.player.id) && (
                                 <span title={reviews.get(row.player.id)} className="text-ov-warn"> · Needs review</span>
                               )}
@@ -694,6 +696,7 @@ function PlayerDetailPanel({
     { label: "Wage", value: formatWage(row.current?.wage) },
     { label: "Contract", value: contract?.label ?? row.current?.contract_until ?? "–" },
     { label: "Group", value: groupLabel(groupOfPosition(row.position)) },
+    ...(squadRole(row.current?.stats) ? [{ label: "Squad role", value: squadRole(row.current?.stats) }] : []),
   ];
 
   const quiet =
@@ -715,7 +718,9 @@ function PlayerDetailPanel({
           <div className="min-w-0">
             <h2 className="truncate text-xl font-medium tracking-[-0.02em]">{row.player.name}</h2>
             <p className="mt-1 text-[13px] text-ov-muted">
-              {row.position ?? "Position not set"} · <StatusBadge row={row} review={review} />
+              {row.position ?? "Position not set"}
+              {row.onLoan ? " · On loan" : ""} ·{" "}
+              <StatusBadge row={row} review={review} />
             </p>
           </div>
           <p className="flex shrink-0 items-baseline gap-2">

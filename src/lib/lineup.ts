@@ -1,6 +1,6 @@
 import { positionFit, type Fit, type Formation } from "./formations";
 import { defaultRole, type SlotRole } from "./roles";
-import { averageOf, type SquadRow } from "./squad";
+import { availableRows, averageOf, type SquadRow } from "./squad";
 
 export type LineupEntry = {
   slotId: string;
@@ -88,7 +88,8 @@ function solveAssignment(cost: number[][], n: number, m: number): number[] {
 
 export function suggestLineup(formation: Formation, rows: SquadRow[]): LineupSuggestion {
   const slots = formation.slots;
-  const players = [...new Map(rows.filter((row) => row.player?.id && row.current).map((row) => [row.player.id, row])).values()];
+  // Loaned-out players are at another club and cannot be picked.
+  const players = [...new Map(availableRows(rows).filter((row) => row.player?.id && row.current).map((row) => [row.player.id, row])).values()];
 
   const score = (slotPosition: string, row: SquadRow) => {
     const fit = positionFit(slotPosition, row.position);

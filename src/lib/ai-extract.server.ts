@@ -1,3 +1,6 @@
+import { normalizePosition } from "./football";
+import { normalizeContract, normalizeSquadRole } from "./import-photos";
+
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const MODEL = "google/gemini-3.7-flash";
 
@@ -23,32 +26,44 @@ export type ExtractedPlayer = {
 };
 
 const SYSTEM_PROMPT = `You are a data extractor for a football management tool.
-You receive a screenshot from a game career (squad list, player card or stats overview).
-The image may be Danish, English, or another language, and it may show either the first-team
-squad OR the youth academy/youth team. Read ALL visible players from the image, regardless of
-the screenshot's language. Do not guess fields you cannot see — use null.
+You receive one image of a game career: a squad list, a player card or a stats overview. It is
+either a screenshot or a photo of a TV screen. The game may be in Danish, English or another
+language, and the image may show the first-team squad OR the youth academy.
 
-Respond ONLY with JSON in English in this shape:
+Read EVERY player row in the image, top to bottom, including rows that are dimmed, highlighted
+or partly cut off at the edge, as long as the name can be read. Do not guess: use null for any
+field that is not shown in this image. Squad lists show different columns on different tabs,
+so most images only have some of the fields.
+
+Column names in Danish: Nr. = shirt number, Pos = position, Navn = name, SML = overall,
+År = age, Rolle = squad role, Værdi = value, Løn = wage, Kontrakt = contract.
+
+Respond ONLY with JSON in this shape:
 {"players":[{
- "name": string,
- "position": string|null,           // e.g. "ST", "CB", "GK"
- "overall": number|null,            // OVR / overall rating
- "potential": number|null,          // POT if visible (single number)
+ "name": string,                    // exactly as written, with accents, e.g. "B. Šeško"
+ "position": string|null,           // the abbreviation exactly as written, e.g. "MV", "HB", "COM", "ANG", "ST"
+ "overall": number|null,            // OVR / SML: the two-digit number inside the diamond badge
+ "potential": number|null,          // POT, only if a potential column is shown (single number)
  "potential_range": string|null,    // if POT is shown as a range, e.g. "80 - 94"
  "plan": string|null,               // growth plan if visible, e.g. "Balanced"
  "age": number|null,
- "market_value": number|null,       // in euros, e.g. 25.5m => 25500000
- "wage": number|null,               // euros per week
- "contract_until": string|null,     // e.g. "2029" or "30-06-2029"
+ "market_value": number|null,       // in whole euros: "68,0 M €" => 68000000, "900,0 K €" => 900000
+ "wage": number|null,               // whole euros per week: "101,9 K €" => 101900, "9,2 K €" => 9200
+ "contract_until": string|null,     // as shown: "3å 9m" => "3y 9m", "9m" => "9m", or a year such as "2029"
+ "squad_role": string|null,         // the Rolle / Role column as written, e.g. "Nøglespiller"
+ "on_loan": boolean,                // true only if a small red flag followed by another club's badge sits right after the name
  "preferred_foot": string|null,     // "Right" or "Left"
  "nationality": string|null,
- "shirt_number": number|null,
+ "shirt_number": number|null,       // null when the column shows "-"
  "form": number|null,               // 1-10 if visible
- "stats": object,                   // visible stats, e.g. {"appearances":12,"goals":7,"assists":3,"average":7.4}
+ "stats": object,                   // other visible stats, e.g. {"appearances":12,"goals":7,"assists":3}
  "uncertain_fields": string[],      // fields you are unsure about
- "is_youth": boolean                // true if the player is on an academy/youth screen
+ "is_youth": boolean                // true only on the Youth Academy screen
 }]}
-Set "is_youth": true for players from an academy/youth team screen (typically age 13-18 and POT shown as a range).
+A comma in a number is a decimal comma. Read each row's numbers from that row only.
+Other icons after a name (injury, clock) are not loans.
+"is_youth" is true only for the Youth Academy / youth team screen, where potential is shown as
+a range. Players in the first-team squad list are never youth, whatever their age.
 No explanation, no markdown code block.`;
 
 export async function extractPlayersFromImage(
@@ -120,12 +135,17 @@ export async function extractPlayersFromImage(
     throw new Error("AI could not read the image as player data. Try a clearer screenshot.");
   }
 
-  const rawPlayers = Array.isArray(parsed.players) ? parsed.players : [];
-  const players: ExtractedPlayer[] = rawPlayers
-    .map((entry) => normalizeExtracted(entry as Record<string, unknown>))
-    .filter((player): player is ExtractedPlayer => player !== null);
+  return { players: playersFromRaw(parsed), raw: parsed };
+}
 
-  return { players, raw: parsed };
+/** Turns the reader's stored answer into players; also used to reuse an earlier reading. */
+export function playersFromRaw(raw: unknown): ExtractedPlayer[] {
+  const list = raw && typeof raw === "object" ? (raw as { players?: unknown }).players : null;
+  const rawPlayers = Array.isArray(list) ? list : [];
+  return rawPlayers
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+    .map((entry) => normalizeExtracted(entry))
+    .filter((player): player is ExtractedPlayer => player !== null);
 }
 
 function toNumber(value: unknown): number | null {
@@ -194,7 +214,7 @@ function normalizeExtracted(entry: Record<string, unknown>): ExtractedPlayer | n
     : [];
   return {
     name,
-    position: toText(entry["position"]),
+    position: normalizePosition(toText(entry["position"])),
     overall: toInt(entry["overall"], 30, 99),
     potential: toInt(entry["potential"], 30, 99),
     ...parsePotentialRange(entry),
@@ -203,12 +223,16 @@ function normalizeExtracted(entry: Record<string, unknown>): ExtractedPlayer | n
     age: toInt(entry["age"], 14, 50),
     market_value: toNumber(entry["market_value"]),
     wage: toNumber(entry["wage"]),
-    contract_until: toText(entry["contract_until"]),
+    contract_until: normalizeContract(toText(entry["contract_until"])),
     preferred_foot: toText(entry["preferred_foot"]),
     nationality: toText(entry["nationality"]),
     shirt_number: toInt(entry["shirt_number"], 1, 99),
     form: toInt(entry["form"], 1, 10),
-    stats: normalizeStats(entry["stats"]),
+    stats: {
+      ...normalizeStats(entry["stats"]),
+      ...(typeof entry["on_loan"] === "boolean" ? { on_loan: entry["on_loan"] } : {}),
+      ...(normalizeSquadRole(toText(entry["squad_role"])) ? { squad_role: normalizeSquadRole(toText(entry["squad_role"])) } : {}),
+    },
     uncertain_fields: uncertain,
   };
 }

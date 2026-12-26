@@ -25,6 +25,31 @@ export const analyzeScreenshot = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
+    // A reading that was cut off (the phone left the app) never reached its
+    // error handler and would otherwise stay "processing" for ever.
+    await supabase
+      .from("screenshot_imports")
+      .update({ status: "failed", error_message: "Connection lost before the photo was read." })
+      .eq("career_id", data.careerId)
+      .eq("storage_path", data.storagePath)
+      .eq("status", "processing");
+
+    // Trying the same photo again reuses a finished reading instead of paying for a new one.
+    const { data: finished } = await supabase
+      .from("screenshot_imports")
+      .select("id, raw_result")
+      .eq("career_id", data.careerId)
+      .eq("storage_path", data.storagePath)
+      .eq("status", "extracted")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (finished?.raw_result) {
+      const { playersFromRaw } = await import("./ai-extract.server");
+      const reused = playersFromRaw(finished.raw_result);
+      if (reused.length > 0) return { importId: finished.id, players: reused };
+    }
+
     const { data: importRow, error: importError } = await supabase
       .from("screenshot_imports")
       .insert({

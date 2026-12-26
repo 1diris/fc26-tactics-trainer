@@ -1,5 +1,5 @@
 import { normalizePosition } from "./football";
-import { isContractExpiring, type SquadRow } from "./squad";
+import { availableRows, isContractExpiring, type SquadRow } from "./squad";
 
 /** Positions we analyse depth for, with the number of bodies a squad wants. */
 export const ANALYSED_POSITIONS: readonly { position: string; required: number }[] = [
@@ -140,7 +140,9 @@ export function compareNeeds(a: PositionNeed, b: PositionNeed): number {
  * how badly it needs reinforcement. `startYear` is the year the active season
  * starts in; without it no contract counts as expiring.
  */
-export function analyseSquadNeeds(rows: SquadRow[], startYear: number | null = null): PositionNeed[] {
+export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null = null): PositionNeed[] {
+  // Loaned-out players give no cover this season.
+  const rows = availableRows(allRows);
   const withData = rows.filter((row) => row.current !== null || row.position !== null);
   const level = clubLevel(rows) ?? 70;
   const avgAge = squadAge(rows);

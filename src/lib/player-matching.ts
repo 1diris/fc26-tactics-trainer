@@ -1,4 +1,5 @@
 import { normalizePosition, playerKey } from "@/lib/football";
+import { mergeStats } from "@/lib/import-photos";
 
 export type MatchablePlayer = {
   name: string;
@@ -93,6 +94,8 @@ export type ImportRow = MatchablePlayer & {
   contract_until?: string | null | undefined;
   /** Screenshots this row was read from. */
   shots?: string[] | undefined;
+  /** Extra details such as the loan mark and squad role. */
+  stats?: Record<string, unknown> | undefined;
   match_player_id?: string | null | undefined;
   as_new?: boolean | undefined;
 };
@@ -180,6 +183,7 @@ export function mergeImportRows<T extends ImportRow>(current: readonly T[], inco
       // A bare surname never replaces a fuller name.
       name: playerKey(row.name).split(" ").length < playerKey(previous.name).split(" ").length ? previous.name : row.name,
       ...(shots.length > 0 ? { shots } : {}),
+      ...(previous.stats || row.stats ? { stats: mergeStats(previous.stats, row.stats) } : {}),
     };
   }
   return merged;
