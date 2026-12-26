@@ -85,3 +85,7 @@
 - [x] Replace the private definition with four seasons and 50 points; retain the career link.
 - [x] Omit budget, show the five-match start and verify percentage ranks.
 - [x] Check iPhone first and desktop; keep squad and lineups unchanged.
+
+## Latest CLASS OF 26 brief
+- [x] Verify the supplied four seasons total 100 points (25 each) and confirm there is one existing private challenge.
+- [ ] Replace that same challenge and implement event cards; waiting for the brief's missing text from card 6 onward, including any token, rank and penalty rules. Preserve the career link, squad, saved lineup, style and Betis challenge.
