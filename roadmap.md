@@ -90,4 +90,6 @@
 - [x] Verify the supplied four seasons total 100 points (25 each) and confirm there is one existing private challenge.
 - [x] Step 1: replaced the same private challenge (49 goals, 4 × 25 = 100 p), phases, "Next up", house rules, penalties, ranks; average-age live goal.
 - [x] App fixes: squad needs follow the saved lineup position (each player once); new Challenges tagline.
-- [ ] Step 2 (after the owner approves step 1): event cards, tokens, player stories, secret badges, season summary and celebrations.
+- [x] Step 2: event cards, tokens, player stories, secret badges, season summary and celebrations; tested with a temporary account at iPhone width.
+- [x] Needs follow the saved formation (filled slot = saved player, empty slot = best available registered player); goal text aligned with checkbox and points.
+- [ ] Owner to approve step 2 and its choices (how secret badges are earned, token spending, weaker-slot rating).

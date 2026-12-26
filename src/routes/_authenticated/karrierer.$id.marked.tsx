@@ -751,7 +751,7 @@ function MarketPage() {
                         </span>
                         <span className={`mt-1 block ${LABEL}`}>{need.reason}</span>
                         <span className={`mt-1 block ${LABEL}`}>
-                          {needCoverText(need)} · Best {need.bestOverall ?? "–"} OVR · Avg {need.averageOverall ?? "–"} OVR · Depth {need.depth} / {need.required}
+                          {needCoverText(need)} · {need.lineup ? "Starter" : "Best"} {need.bestOverall ?? "–"} OVR · Avg {need.averageOverall ?? "–"} OVR · Depth {need.depth} / {need.required}
                         </span>
                       </span>
                       <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
@@ -900,7 +900,7 @@ function MarketPage() {
               <span className="flex min-w-0 items-center gap-3">
                 <span className="size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block">{need.label} · Best {need.bestOverall ?? "–"} OVR, club level {level ?? "–"}</span>
+                  <span className="block">{need.label} · {need.lineup ? "Starter" : "Best"} {need.bestOverall ?? "–"} OVR, club level {level ?? "–"}</span>
                   <span className={`mt-1 block ${LABEL}`}>{needCoverText(need)}</span>
                 </span>
               </span>

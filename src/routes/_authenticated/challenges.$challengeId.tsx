@@ -11,7 +11,9 @@ import { ChallengeObjective } from "@/components/challenge-objective";
 import { supabase } from "@/integrations/supabase/client";
 import { score, challengeStanding, challengeMoneyText, challengeSeasonNumber, type Completion } from "@/lib/challenges/catalogue";
 import { seasonPhases, currentPhase, nextUp } from "@/lib/challenges/phases";
-import { getChallengeProgress, startChallenge, updateChallenge, verifyChallengeGoal, unlinkChallenge } from "@/lib/challenges.functions";
+import { getChallengeProgress, startChallenge, updateChallenge, verifyChallengeGoal, unlinkChallenge, changeChallengeExtras } from "@/lib/challenges.functions";
+import { cardKey, seasonSummary, tokenCount } from "@/lib/challenges/extras";
+import { EventCard, TokensSection, StoriesSection, BadgesSection, SeasonSummary, TrophyCelebration } from "@/components/challenge-extras";
 
 const progressQuery = (challengeId: string) => queryOptions({ queryKey: ["challenge", challengeId], queryFn: () => getChallengeProgress({ data: { challengeId } }), staleTime: 0 });
 export const Route = createFileRoute("/_authenticated/challenges/$challengeId")({
@@ -36,7 +38,24 @@ function ChallengePage() {
   const rank = standing.rank;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["challenge", challengeId] });
   const startMutation = useMutation({ mutationFn: () => start({ data: { challengeId } }), onSuccess: refresh, onError: (error) => toast.error(error.message) });
-  const change = useMutation({ mutationFn: (action: { action: "goal" | "penalty" | "reset"; goalId?: string; completed?: boolean; delta?: number }) => update({ data: { challengeId, ...action } }), onSuccess: () => { setConfirmReset(false); setConfirmWildcard(false); void refresh(); queryClient.invalidateQueries({ queryKey: ["career-challenges"] }); }, onError: (error) => toast.error(error.message) });
+  const change = useMutation({ mutationFn: (action: { action: "goal" | "penalty" | "reset"; goalId?: string; completed?: boolean; delta?: number }) => update({ data: { challengeId, ...action } }), onSuccess: (_, action) => {
+    setConfirmReset(false); setConfirmWildcard(false); void refresh(); queryClient.invalidateQueries({ queryKey: ["career-challenges"] });
+    // A calm note for a goal, the bigger moment for a trophy.
+    const goal = action.action === "goal" && action.completed && challenge.celebrations ? challenge.seasonGoals.flatMap((season) => season.goals).find((item) => item.id === action.goalId) : undefined;
+    if (goal?.trophy) setTrophy({ text: challengeMoneyText(goal.text), points: goal.points });
+    else if (goal) toast.success(`Goal completed · +${goal.points} p`);
+  }, onError: (error) => toast.error(error.message) });
+  const [trophy, setTrophy] = useState<{ text: string; points: number } | null>(null);
+  const extras = data.extras;
+  const changeExtras = useServerFn(changeChallengeExtras);
+  type ExtrasChange = { action: "draw" | "card_result" | "spend" | "story" | "season"; season?: number; period?: string; key?: string; result?: "success" | "failed" | "skipped" | null; optionId?: string; storyId?: string; done?: number; bestMoment?: string; trophies?: string[]; unbeaten?: boolean; profit?: boolean; cityWins?: number };
+  const game = useMutation({ mutationFn: (change: ExtrasChange) => changeExtras({ data: { challengeId, ...change } }), onSuccess: async (result, change) => {
+    await refresh();
+    if (change.action === "card_result" && change.result === "success") toast.success("Card completed · +1 token");
+    if (change.action === "story") { const story = challenge.stories?.find((item) => item.id === change.storyId); if (story && change.done === story.steps.length) toast.success(`Badge earned: ${story.title}`); }
+    for (const title of result.newBadges) toast.success(`Secret badge found: ${title}`);
+  }, onError: (error) => toast.error(error.message) });
+  const hasGame = Boolean(challenge.cardPeriods?.length);
   async function upload(goalId: string, files: File[]) {
     const { data: session } = await supabase.auth.getUser(); if (!session.user) throw new Error("Please sign in again.");
     const paths: string[] = []; let submitted = false;
@@ -59,6 +78,8 @@ function ChallengePage() {
   ];
   const phased = challenge.seasonGoals.some((season) => seasonPhases(season.goals).length > 0);
   const upcoming = phased && data.progress ? nextUp(challenge, completions, standing.currentSeason) : [];
+  const drawnCard = (season: number, period: string) => { const state = extras.cards[cardKey(season, period)]; return { state, card: challenge.eventCards?.find((item) => item.id === state?.cardId) }; };
+  const activeCard = (challenge.cardPeriods ?? []).map((period) => drawnCard(standing.currentSeason, period)).find((item) => item.state?.result === null)?.card;
   const quiet =
     "inline-flex min-h-11 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-50";
   const label = "text-[13px] text-ov-muted";
@@ -99,6 +120,12 @@ function ChallengePage() {
                   </li>
                 ))}
               </ul>
+              {activeCard && (
+                <p className="border-b border-ov-line py-3 text-[15px] leading-relaxed">
+                  <span className="block text-[13px] text-ov-muted">Event card · {activeCard.title}</span>
+                  {activeCard.text}
+                </p>
+              )}
             </section>
           )}
           <p className="mt-4 text-[15px] leading-relaxed text-ov-muted">{challenge.description}</p>
@@ -171,9 +198,25 @@ function ChallengePage() {
                             </span>
                           </summary>
                           {phase.goals.map((goal) => objective(goal, goal.text, goal.help, goal.points))}
+                          {challenge.cardPeriods?.includes(phase.phase) && (
+                            <EventCard
+                              period={phase.phase} {...drawnCard(season.season, phase.phase)} left={data.cardsLeft}
+                              canDraw={Boolean(data.progress) && season.season <= standing.currentSeason} busy={game.isPending}
+                              onDraw={() => game.mutate({ action: "draw", season: season.season, period: phase.phase })}
+                              onResult={(result) => game.mutate({ action: "card_result", key: cardKey(season.season, phase.phase), result })}
+                            />
+                          )}
                         </details>
                       );
                     })}
+                {hasGame && data.progress && (
+                  <SeasonSummary
+                    challenge={challenge} season={season.season} closed={extras.seasons[String(season.season)]}
+                    summary={seasonSummary(challenge, completions, penaltyCount, extras, season.season)}
+                    canFinish={season.season <= standing.currentSeason} busy={game.isPending}
+                    onSave={(answers) => game.mutateAsync({ action: "season", season: season.season, ...answers })}
+                  />
+                )}
               </details>
             ))}
           </div>
@@ -198,6 +241,14 @@ function ChallengePage() {
           </details>
 
           {challenge.badges && <details className="ov-section"><summary>Badges · No points<ChevronDown className="ov-chevron size-4" aria-hidden /></summary><div className="pb-4">{challenge.badges.map(badge => badge.id === "badge-no-wildcard" && completions[challenge.wildcard?.id ?? ""]?.completed ? <p key={badge.id} className="py-4 text-[15px] text-ov-muted">{badge.title} · Not eligible</p> : objective({ id: badge.id, verify: { method: "manual" } }, badge.title, badge.id === "badge-no-wildcard" ? "Confirm at the end of season 5 if the wildcard was never used." : undefined))}</div></details>}
+
+          {hasGame && data.progress && (
+            <>
+              <TokensSection challenge={challenge} extras={extras} busy={game.isPending} onSpend={(optionId) => game.mutate({ action: "spend", optionId })} />
+              <StoriesSection challenge={challenge} extras={extras} busy={game.isPending} onStep={(storyId, done) => game.mutate({ action: "story", storyId, done })} />
+              <BadgesSection challenge={challenge} extras={extras} secret={data.secret} />
+            </>
+          )}
 
           <details className="ov-section">
             <summary>
@@ -274,7 +325,7 @@ function ChallengePage() {
           <section className="mt-6">
             {confirmReset ? (
               <>
-                <p className="text-[15px]">Reset all checkboxes and penalties?</p>
+                <p className="text-[15px]">{hasGame ? "Reset all checkboxes, penalties, cards, tokens, stories and summaries?" : "Reset all checkboxes and penalties?"}</p>
                 <p className="mt-1 text-[13px] text-ov-muted">Screenshot history and upload limits are retained.</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" className={`${quiet} border-ov-danger text-ov-danger`} disabled={change.isPending} onClick={() => change.mutate({ action: "reset" })}>
@@ -299,13 +350,14 @@ function ChallengePage() {
         )}
       </main>
 
+      <TrophyCelebration goal={trophy} onClose={() => setTrophy(null)} />
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ov-line bg-ov-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <div className="mx-auto flex max-w-[848px] items-center gap-5 px-6 py-4">
           <div className="min-w-0 shrink-0">
             <p className="text-[15px] font-medium tabular-nums">
               {points} / {challenge.maxPoints} p
             </p>
-            <p className="truncate text-[13px] text-ov-muted">{standing.label}</p>
+            <p className="truncate text-[13px] text-ov-muted">{standing.label}{hasGame && data.progress ? ` · ${tokenCount(extras).balance} token${tokenCount(extras).balance === 1 ? "" : "s"}` : ""}</p>
           </div>
           <progress
             max={challenge.maxPoints}

@@ -64,6 +64,7 @@ export type Database = {
           career_id: string | null
           challenge_id: string
           completions: NonNullable<Json>
+          extras: NonNullable<Json>
           penalty_count: number
           started_at: string
           updated_at: string
@@ -74,6 +75,7 @@ export type Database = {
           career_id?: string | null
           challenge_id: string
           completions?: NonNullable<Json>
+          extras?: NonNullable<Json>
           penalty_count?: number
           started_at?: string
           updated_at?: string
@@ -83,6 +85,7 @@ export type Database = {
           career_id?: string | null
           challenge_id?: string
           completions?: NonNullable<Json>
+          extras?: NonNullable<Json>
           penalty_count?: number
           started_at?: string
           updated_at?: string
@@ -773,6 +776,10 @@ export type Database = {
     }
     Functions: {
       can_access_challenge: { Args: { p_id: string }; Returns: boolean }
+      change_challenge_extras: {
+        Args: { p_action: string; p_challenge_id: string; p_payload?: Json }
+        Returns: Json
+      }
       change_challenge_progress: {
         Args: {
           p_action: string

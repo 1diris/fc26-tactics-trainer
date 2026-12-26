@@ -163,35 +163,54 @@ describe("quick picks and the Sort choice", () => {
 
 import { savedPositions, countedPosition } from "./squad-needs";
 describe("saved lineup positions", () => {
-  // The reported save: Spence (84) is registered LB, Baum (75) is the only senior RB, Dorgu (81) is registered LM.
+  // The reported save: Spence (84) is registered LB, Baum (75) is the only senior RB,
+  // Dorgu (81) is registered LM, Tielemans (87) is registered CM and saved in a CDM slot.
   const squad = [
-    ...solid({ RB: [75, 63], LB: [84, 70], LW: [83, 81] }),
+    ...solid({ RB: [75, 63], LB: [84, 70], LW: [83, 81], CM: [87, 80, 78], CB: [83, 79, 76, 74] }),
   ];
-  const spence = squad.find((row) => row.player.id === "LB0");
-  const dorgu = squad.find((row) => row.player.id === "LW1");
-  const tactic = { formation: "4-2-1-3", lineup: { rb: spence.player.id, lb: dorgu.player.id, lcm: "RB0", cdm: null } };
+  const byId = (id) => squad.find((row) => row.player.id === id);
+  const spence = byId("LB0");
+  const lineup = { gk: "GK0", rb: "LB0", lb: "LW1", lcb: "CB0", ldm: "CM0", rdm: "CDM0", lw: "LW0", st: "ST0", rw: "RW0" };
+  const tactic = { formation: "4-2-1-3", lineup: { ...lineup, lcm: "RB0" } };
+  const saved = savedPositions(tactic);
+  const ranked = analyseSquadNeeds(squad, SEASON, saved);
+  const at = (position) => ranked.find((entry) => entry.position === position);
+
   test("without a saved lineup RB is the biggest need", () => {
     expect(biggestSquadNeed(squad, SEASON)?.position).toBe("RB");
-  });
-  test("Spence saved at RB and Dorgu saved at LB count there, so RB is no longer a need", () => {
-    const saved = savedPositions(tactic);
     expect(need(squad, "RB").bestOverall).toBe(75);
-    const rb = analyseSquadNeeds(squad, SEASON, saved).find((entry) => entry.position === "RB");
-    const lb = analyseSquadNeeds(squad, SEASON, saved).find((entry) => entry.position === "LB");
-    expect(rb.bestOverall).toBe(84);
-    expect(rb.naturalCount).toBe(3);
-    expect(lb.bestOverall).toBe(81);
+  });
+  test("only positions of the saved formation are ranked: 4-2-1-3 has no CM", () => {
+    expect(at("CM")).toBeUndefined();
+    expect(ranked.map((entry) => entry.position).sort()).toEqual(["CAM", "CB", "CDM", "GK", "LB", "LW", "RB", "RW", "ST"]);
+    expect(urgentNeeds(squad, SEASON, saved).some((entry) => entry.position === "CM")).toBe(false);
+  });
+  test("a filled slot uses the player saved there", () => {
+    expect(at("RB").bestOverall).toBe(84); // Spence, registered LB
+    expect(at("LB").bestOverall).toBe(81); // Dorgu, registered LM
+    expect(at("CDM").bestOverall).toBe(83); // Tielemans 87 and the 83 CDM: the weaker slot
     expect(biggestSquadNeed(squad, SEASON, saved)?.position).not.toBe("RB");
   });
-  test("each player counts once in total: at his saved position, not also at his registered one", () => {
-    const saved = savedPositions(tactic);
-    const needs = analyseSquadNeeds(squad, SEASON, saved);
-    expect(needs.reduce((sum, entry) => sum + entry.naturalCount, 0)).toBe(squad.length);
-    expect(needs.find((entry) => entry.position === "LB").naturalCount).toBe(2); // Amass + Dorgu, not Spence
-    expect(countedPosition(spence, saved)).toBe("RB");
+  test("an empty slot uses the best available player registered there who is not in the lineup", () => {
+    expect(at("CAM").bestOverall).toBe(83); // nobody saved at CAM: the best CAM
+    expect(at("CB").bestOverall).toBe(79); // CB0 (83) is saved, so the empty slot takes the next CB
+    const noCam = analyseSquadNeeds(squad.filter((row) => row.position !== "CAM"), SEASON, saved).find((entry) => entry.position === "CAM");
+    expect(noCam.naturalCount).toBe(0);
+    expect(noCam.urgent).toBe(true);
   });
-  test("slots that are not in the saved formation are ignored, and no lineup changes nothing", () => {
-    expect(savedPositions(tactic).has("RB0")).toBe(false);
+  test("each player counts once: at his saved position, not also at his registered one", () => {
+    expect(countedPosition(spence, saved)).toBe("RB");
+    expect(at("LB").naturalCount).toBe(2); // Amass + Dorgu, not Spence
+    expect(at("RB").naturalCount).toBe(3);
+    expect(at("CDM").naturalCount).toBe(3); // Tielemans counts here only
+  });
+  test("slots outside the formation are ignored; no lineup or an empty one keeps the old ranking", () => {
+    expect(saved.has("RB0")).toBe(false);
     expect(analyseSquadNeeds(squad, SEASON, savedPositions(null))).toEqual(analyseSquadNeeds(squad, SEASON));
+    expect(analyseSquadNeeds(squad, SEASON, savedPositions({ formation: "4-2-1-3", lineup: {} }))).toEqual(analyseSquadNeeds(squad, SEASON));
+  });
+  test("Overview, Tactics and Transfers get the same result", () => {
+    expect(biggestSquadNeed(squad, SEASON, saved)).toEqual(ranked[0] ?? null);
+    expect(urgentNeeds(squad, SEASON, saved)).toEqual(ranked.filter((entry) => entry.urgent));
   });
 });

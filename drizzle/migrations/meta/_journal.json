@@ -134,6 +134,13 @@
       "when": 1798296694787,
       "tag": "0018_private_challenge_wildcard_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798313509502,
+      "tag": "0019_challenge_extras",
+      "breakpoints": true
     }
   ]
 }

@@ -53,21 +53,27 @@ export function needSearchPositions(position: string): string[] {
   return [key, ...twins];
 }
 
-/** Player id → the position he holds in the saved lineup. */
-export type SavedPositions = ReadonlyMap<string, string>;
+export type SavedSlot = { position: string; playerId: string | null };
+/** Player id → the position he holds in the saved lineup, plus every slot of the saved formation. */
+export type SavedPositions = ReadonlyMap<string, string> & { readonly slots?: readonly SavedSlot[] };
 
 /**
  * Reads where each player is saved in a lineup. Slots that are not part of the
  * saved formation are ignored, and a player saved twice counts at the first slot.
  */
-export function savedPositions(tactic: { formation: string; lineup: unknown } | null | undefined): Map<string, string> {
-  const map = new Map<string, string>();
+export function savedPositions(tactic: { formation: string; lineup: unknown } | null | undefined): Map<string, string> & { slots?: SavedSlot[] } {
+  const map: Map<string, string> & { slots?: SavedSlot[] } = new Map<string, string>();
   if (!tactic || typeof tactic.lineup !== "object" || tactic.lineup === null) return map;
   const lineup = tactic.lineup as Record<string, unknown>;
+  const slots: SavedSlot[] = [];
   for (const slot of findFormation(tactic.formation).slots) {
     const playerId = lineup[slot.id];
-    if (typeof playerId === "string" && !map.has(playerId)) map.set(playerId, slot.position);
+    const filled = typeof playerId === "string" && !map.has(playerId);
+    if (filled) map.set(playerId, slot.position);
+    slots.push({ position: slot.position, playerId: filled ? playerId : null });
   }
+  // An empty lineup is not a saved lineup: the squad is then ranked as before.
+  if (map.size > 0) map.slots = slots;
   return map;
 }
 
@@ -99,6 +105,8 @@ export type PositionNeed = {
   bestExpiring: boolean;
   /** Fewer bodies than the position wants, counting players who can cover. */
   lacksBackup: boolean;
+  /** True when rated from the saved lineup: `bestOverall` is then the weakest starter. */
+  lineup: boolean;
   /** Worth acting on; only urgent positions can be the biggest need. */
   urgent: boolean;
   priority: NeedPriority;
@@ -168,8 +176,13 @@ export function compareNeeds(a: PositionNeed, b: PositionNeed): number {
 /**
  * Analyses the current squad and returns every analysed position ordered by
  * how badly it needs reinforcement. `startYear` is the year the active season
- * starts in; without it no contract counts as expiring. With `saved`, a player
- * counts at his saved lineup position instead of his registered one.
+ * starts in; without it no contract counts as expiring.
+ *
+ * With a saved lineup only the positions of that formation are ranked. Each of
+ * its slots is rated by the player saved there, or, when empty, by the best
+ * available player registered in that position who is not in the lineup. The
+ * position's rating is its weakest slot. Every player counts once: at his saved
+ * position, otherwise at his registered one.
  */
 export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null = null, saved?: SavedPositions): PositionNeed[] {
   // Loaned-out players give no cover this season.
@@ -178,8 +191,21 @@ export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null 
   const level = clubLevel(rows) ?? 70;
   const avgAge = squadAge(rows);
 
-  const needs = ANALYSED_POSITIONS.map(({ position, required }) => {
+  const present = new Set(rows.map((row) => row.player.id));
+  const slots = (saved?.slots ?? []).map((slot) => ({ position: needPosition(slot.position), playerId: slot.playerId && present.has(slot.playerId) ? slot.playerId : null }));
+  const lineupMode = slots.some((slot) => slot.playerId !== null);
+  const inLineup = new Set(slots.map((slot) => slot.playerId).filter((id): id is string => id !== null));
+  const overallOf = (row: SquadRow) => row.current?.overall ?? -1;
+
+  const needs = ANALYSED_POSITIONS.filter(({ position }) => !lineupMode || slots.some((slot) => slot.position === position)).map(({ position, required }) => {
     const natural = withData.filter((row) => countedPosition(row, saved) === position);
+    // The players who fill this position's slots, in lineup mode.
+    const reserves = natural.filter((row) => !inLineup.has(row.player.id)).sort((a, b) => overallOf(b) - overallOf(a));
+    const starters = !lineupMode ? [] : slots.filter((slot) => slot.position === position)
+      .map((slot) => (slot.playerId ? rows.find((row) => row.player.id === slot.playerId) : undefined))
+      .map((row) => row ?? reserves.shift())
+      .filter((row): row is SquadRow => row !== undefined);
+    const starterRatings = starters.map((row) => row.current?.overall).filter((value): value is number => typeof value === "number");
     const sources = COVER_SOURCES[position] ?? [];
     const capable = withData.filter((row) => {
       const pos = countedPosition(row, saved);
@@ -189,14 +215,16 @@ export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null 
     const naturalRatings = natural
       .map((row) => row.current?.overall)
       .filter((value): value is number => typeof value === "number");
-    const bestOverall = naturalRatings.length > 0 ? Math.max(...naturalRatings) : null;
+    const bestOverall = lineupMode
+      ? (starterRatings.length > 0 ? Math.min(...starterRatings) : null)
+      : naturalRatings.length > 0 ? Math.max(...naturalRatings) : null;
     const averageValue = average(naturalRatings);
     const averageOverall = averageValue == null ? null : Math.round(averageValue);
     const depth = natural.length + capable.length * 0.5;
 
     const gap = bestOverall == null ? 0 : Math.max(0, level - bestOverall);
     // With several equally good players, one long contract is enough.
-    const best = natural.filter((row) => bestOverall != null && row.current?.overall === bestOverall);
+    const best = (lineupMode ? starters : natural).filter((row) => bestOverall != null && row.current?.overall === bestOverall);
     const bestExpiring = best.length > 0 && best.every((row) => isContractExpiring(row, startYear));
     const lacksBackup = natural.length > 0 && depth < required;
     const missing = natural.length === 0;
@@ -207,7 +235,7 @@ export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null 
       parts.push("No natural player in the squad.");
     } else {
       if (gap > 0) {
-        parts.push(`Best player (${bestOverall}) is ${gap} OVR below the club level (${level}).`);
+        parts.push(`${lineupMode ? "Starter" : "Best player"} (${bestOverall}) is ${gap} OVR below the club level (${level}).`);
       }
       if (bestExpiring) parts.push("The best player's contract expires this season.");
       if (lacksBackup) parts.push(`Thin depth (${required} recommended).`);
@@ -239,6 +267,7 @@ export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null 
       gap,
       bestExpiring,
       lacksBackup,
+      lineup: lineupMode,
       urgent,
       priority,
       reason: parts.join(" "),

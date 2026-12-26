@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { evaluate, matchesChallengeSeason } from "./challenges/catalogue";
 import { liveCareerGoal, type LiveGoal } from "./challenges/live-goals";
+import { parseExtras, publicChallenge, secretBadges } from "./challenges/extras";
 import { isValidScreenshot } from "./screenshot-rules";
 import { challengePhotoRead } from "./photo-retention";
 import type { Json } from "@/integrations/supabase/types";
@@ -11,7 +12,7 @@ import type { Json } from "@/integrations/supabase/types";
 const idSchema = z.object({ challengeId: z.string() });
 export const listChallenges = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { accessibleChallenges } = await import("./challenges/private.server");
-  return accessibleChallenges(context.supabase);
+  return (await accessibleChallenges(context.supabase)).map((challenge) => publicChallenge(challenge));
 });
 export const getChallengeProgress = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.parse(input)).handler(async ({ data, context }) => {
   const { accessibleChallenge } = await import("./challenges/private.server");
@@ -52,7 +53,10 @@ export const getChallengeProgress = createServerFn({ method: "GET" }).middleware
       for (const goal of season.goals) if (goal.verify.method === "career") liveGoals[goal.id] = liveCareerGoal(goal.verify, squad);
     }
   }
-  return { challenge, progress: progress.data, history: rows, career, liveGoals };
+  // Secret badges stay on the server until earned, and only drawn cards are sent.
+  const extras = parseExtras(progress.data?.extras);
+  const found = secretBadges(challenge, extras).map(({ id, title, text }) => ({ id, title, text }));
+  return { challenge: publicChallenge(challenge, extras), progress: progress.data, history: rows, career, liveGoals, extras, secret: { total: challenge.secretBadges?.length ?? 0, found }, cardsLeft: (challenge.eventCards?.length ?? 0) - Object.keys(extras.cards).length };
 });
 export const startChallenge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.extend({ careerId: z.string().uuid().optional() }).parse(input)).handler(async ({ data, context }) => {
   const { accessibleChallenge } = await import("./challenges/private.server");
@@ -76,7 +80,7 @@ export const getCareerChallenges = createServerFn({ method: "GET" }).middleware(
   const definitions = await accessibleChallenges(context.supabase);
   const { data: rows, error } = await context.supabase.from("challenge_progress").select("challenge_id, completions, penalty_count").eq("user_id", context.userId).eq("career_id", data.careerId);
   if (error) throw new Error(error.message);
-  return { runs: rows ?? [], challenges: definitions };
+  return { runs: rows ?? [], challenges: definitions.map((challenge) => publicChallenge(challenge)) };
 });
 export const unlinkChallenge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.parse(input)).handler(async ({ data, context }) => {
   const { accessibleChallenge } = await import("./challenges/private.server");
@@ -93,6 +97,26 @@ export const updateChallenge = createServerFn({ method: "POST" }).middleware([re
   const { error } = await context.supabase.rpc("change_challenge_progress", { p_challenge_id: data.challengeId, p_action: data.action, ...(data.goalId ? { p_goal_id: data.goalId } : {}), p_completed: data.completed ?? false, p_delta: data.delta ?? 1, p_source: "manual" });
   if (error) throw new Error(error.message);
   return { ok: true };
+});
+const extrasSchema = idSchema.extend({
+  action: z.enum(["draw", "card_result", "spend", "story", "season"]),
+  season: z.number().int().min(1).max(20).optional(), period: z.string().max(40).optional(), key: z.string().max(60).optional(),
+  result: z.enum(["success", "failed", "skipped"]).nullable().optional(), optionId: z.string().max(60).optional(),
+  storyId: z.string().max(60).optional(), done: z.number().int().min(0).max(20).optional(),
+  bestMoment: z.string().max(500).optional(), trophies: z.array(z.string().max(60)).max(10).optional(),
+  unbeaten: z.boolean().optional(), profit: z.boolean().optional(), cityWins: z.number().int().min(0).max(20).optional(),
+});
+/** Cards, tokens, stories and season summaries. The database validates each change against the definition and saves it in one step. */
+export const changeChallengeExtras = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => extrasSchema.parse(input)).handler(async ({ data, context }) => {
+  const { accessibleChallenge } = await import("./challenges/private.server");
+  const challenge = await accessibleChallenge(context.supabase, data.challengeId);
+  const before = await context.supabase.from("challenge_progress").select("extras").eq("user_id", context.userId).eq("challenge_id", data.challengeId).maybeSingle();
+  if (before.error) throw new Error(before.error.message);
+  const { challengeId, action, ...payload } = data;
+  const { data: saved, error } = await context.supabase.rpc("change_challenge_extras", { p_challenge_id: challengeId, p_action: action, p_payload: payload as Json });
+  if (error) throw new Error(error.message);
+  const had = new Set(secretBadges(challenge, parseExtras(before.data?.extras)).map((badge) => badge.id));
+  return { newBadges: secretBadges(challenge, parseExtras(saved)).filter((badge) => !had.has(badge.id)).map((badge) => badge.title) };
 });
 export const verifyChallengeGoal = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.extend({ goalId: z.string(), paths: z.array(z.string()).min(1).max(3) }).parse(input)).handler(async ({ data, context }) => {
   const { accessibleChallenge } = await import("./challenges/private.server");

@@ -32,12 +32,12 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
             className="size-5 border-ov-muted data-[state=checked]:border-ov-text data-[state=checked]:bg-ov-text data-[state=checked]:text-ov-bg"
           />
         </span>
-        <div className="min-w-0 flex-1 pt-2.5">
+        <div className="min-w-0 flex-1">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-            <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 text-left text-[15px] leading-relaxed">
+            <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 py-2.5 text-left text-[15px] leading-6">
               {title}
             </button>
-            {points !== undefined && <span className="shrink-0 text-[13px] tabular-nums text-ov-muted">+{points} p</span>}
+            {points !== undefined && <span className="shrink-0 py-2.5 text-[13px] leading-6 tabular-nums text-ov-muted">+{points} p</span>}
           </div>
           {description && <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">{description}</p>}
           {verify.method === "career" && <div className="mt-2"><p className="text-[13px] text-ov-muted">{live?.label ?? "Link a career to see live squad progress."}</p>{live?.value === null && <p className="mt-1 text-[13px] text-ov-muted">No complete data for this season. Import that season’s squad to check.</p>}{live?.reached && !completion?.completed && <><p className="mt-2 text-[13px] text-ov-muted">Target reached. Confirm to award points.</p><button type="button" disabled={busy} onClick={() => onToggle(true)} className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-ov-line px-4 text-[15px]">Confirm completed</button></>}</div>}

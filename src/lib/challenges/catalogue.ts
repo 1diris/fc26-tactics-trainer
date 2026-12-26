@@ -1,7 +1,7 @@
 import betis from "./betis-manquepierda.json";
 
 export type Verify = { method: string; metric?: string; operator?: string; value?: number | string | string[]; playerName?: string };
-export type Goal = { id: string; text: string; points: number; category: string; verify: Verify; phase?: string; help?: string };
+export type Goal = { id: string; text: string; points: number; category: string; verify: Verify; phase?: string; help?: string; trophy?: boolean };
 export type Rule = { id: string; title: string; description: string; type: string; verify: Verify };
 export type Challenge = {
   id: string; title: string; subtitle: string; game: string; club: string; league: string;
@@ -13,6 +13,13 @@ export type Challenge = {
   penalties: { id: string; trigger: string; consequence: string; points: number }[];
   ranks: { min: number; max: number | null; title: string }[]; maxPoints: number;
   private?: boolean; wildcard?: { id: string; description: string }; badges?: { id: string; title: string }[]; rulesNote?: string;
+  /** Optional game layer: cards drawn per period, tokens, player stories, hidden badges and the season review. */
+  eventCards?: { id: string; title: string; text: string }[]; cardPeriods?: string[];
+  tokenCosts?: { id: string; cost: number; text: string }[];
+  stories?: { id: string; player: string; title: string; steps: string[] }[]; storiesNote?: string;
+  secretBadges?: { id: string; title: string; text: string; rule: string }[];
+  seasonReview?: { league: string; cups: string[]; europe: string; rivalLabel: string };
+  celebrations?: boolean;
 };
 export const challenges: Challenge[] = [betis];
 export function getChallenge(id: string) {
