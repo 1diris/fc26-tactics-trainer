@@ -12,13 +12,12 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { AppHeader } from "@/components/app-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { careersQuery } from "@/lib/career-queries";
 import { createCareer, deleteCareer } from "@/lib/career.functions";
-import { Plus, Trash2, Users } from "lucide-react";
+import { ArrowRight, Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/karrierer/")({
   staticData: { sitemap: false },
@@ -86,127 +85,111 @@ function CareersPage() {
     onError: (error) => toast.error(error.message),
   });
 
+  const primary =
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg transition-opacity duration-200 hover:opacity-90";
+  const fieldLabel = "text-[13px] font-normal text-ov-muted";
+  const fieldInput = "h-11 rounded-xl border-ov-line bg-ov-bg text-base sm:text-[15px]";
+
   return (
-    <div className="min-h-screen bg-ov-bg font-body text-ov-text">
+    <div className="ov-page text-ov-text">
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-5 py-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-tight text-3xl font-bold tracking-tight">My careers</h1>
-            <p className="mt-2 text-sm text-ov-muted">
+      <main className="mx-auto max-w-[848px] px-6 pb-16 pt-10">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+          <div className="min-w-0">
+            <h1>My careers</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-ov-muted">
               One career per save. Every season gets its own squad snapshot.
             </p>
           </div>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-ov-accent text-ov-bg hover:bg-ov-accent/90">
-                <Plus className="mr-2 h-4 w-4" /> New career
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>New career</DialogTitle>
-                <DialogDescription>
-                  Enter club and starting season. You can add more seasons later.
-                </DialogDescription>
-              </DialogHeader>
-              <form
-                className="space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  createMutation.mutate();
-                }}
-              >
-                <div className="space-y-2">
-                  <Label htmlFor="club">Club</Label>
-                  <Input
-                    id="club"
-                    required
-                    value={club}
-                    placeholder="e.g. Wolves"
-                    onChange={(event) => setClub(event.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="name">Career name (optional)</Label>
-                  <Input
-                    id="name"
-                    value={name}
-                    placeholder="e.g. Rebuild with young players"
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="league">League (optional)</Label>
-                    <Input
-                      id="league"
-                      value={league}
-                      onChange={(event) => setLeague(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="season">Starting season</Label>
-                    <Input
-                      id="season"
-                      required
-                      value={seasonLabel}
-                      onChange={(event) => setSeasonLabel(event.target.value)}
-                    />
-                  </div>
-                </div>
-                <Button type="submit" className="w-full" disabled={createMutation.isPending}>
-                  {createMutation.isPending ? "Creating…" : "Create career"}
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+          {careers.length > 0 && (
+            <button type="button" className={`${primary} shrink-0`} onClick={() => setOpen(true)}>
+              <Plus className="size-4" strokeWidth={1.75} aria-hidden /> New career
+            </button>
+          )}
         </div>
 
         {careers.length === 0 ? (
-          <div className="mt-10 rounded-xl border border-dashed border-ov-border bg-ov-card p-10 text-center">
-            <p className="font-tight text-lg font-semibold">No careers yet</p>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-ov-muted">
-              Create your first career, upload a screenshot of the squad screen, and get the whole team in
-              automatically.
+          <section className="mt-10">
+            <h2 className="text-xl font-medium">No careers yet</h2>
+            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ov-muted">
+              Create your first career, then take photos of your squad screen. The app reads every player for you.
             </p>
-          </div>
+            <button type="button" className={`${primary} mt-6 w-full sm:w-auto`} onClick={() => setOpen(true)}>
+              <Plus className="size-4" strokeWidth={1.75} aria-hidden /> New career
+            </button>
+          </section>
         ) : (
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-10 border-t border-ov-line">
             {careers.map((career) => (
-              <li
-                key={career.id}
-                className="group relative rounded-xl border border-ov-border bg-ov-card p-5 shadow-sm transition-colors hover:border-ov-accent/50"
-              >
+              <li key={career.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center border-b border-ov-line">
                 <Link
                   to="/karrierer/$id"
                   params={{ id: career.id }}
-                  className="block focus-visible:outline-none"
+                  className="overview-row flex min-h-[72px] min-w-0 items-center justify-between gap-4 py-3 pr-2 text-[15px]"
                 >
-                  <p className="font-tight text-lg font-semibold tracking-tight">
-                    {career.club}
-                  </p>
-                  <p className="mt-1 text-sm text-ov-muted">
-                    {career.name !== career.club ? career.name : (career.league ?? "Career")}
-                  </p>
-                  <p className="mt-4 inline-flex items-center gap-2 text-xs text-ov-muted">
-                    <Users className="h-3.5 w-3.5" aria-hidden />
-                    {career.player_count} players
-                  </p>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{career.club}</span>
+                    <span className="mt-1 block truncate text-[13px] text-ov-muted">
+                      {career.name !== career.club ? career.name : (career.league ?? "Career")} · {career.player_count} players
+                    </span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
                 </Link>
                 <button
                   type="button"
                   aria-label={`Delete ${career.club}`}
-                  className="absolute right-4 top-4 rounded-md p-2 text-ov-muted opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                  className="inline-flex size-11 items-center justify-center rounded-xl text-ov-muted transition-colors duration-200 hover:text-ov-danger"
                   onClick={() => setDeleting({ id: career.id, club: career.club })}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                 </button>
               </li>
             ))}
           </ul>
         )}
       </main>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New career</DialogTitle>
+            <DialogDescription>Enter club and starting season. You can add more seasons later.</DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              createMutation.mutate();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="club" className={fieldLabel}>Club</Label>
+              <Input id="club" required value={club} placeholder="e.g. Wolves" className={fieldInput} onChange={(event) => setClub(event.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="name" className={fieldLabel}>Career name (optional)</Label>
+              <Input id="name" value={name} placeholder="e.g. Rebuild with young players" className={fieldInput} onChange={(event) => setName(event.target.value)} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="league" className={fieldLabel}>League (optional)</Label>
+                <Input id="league" value={league} className={fieldInput} onChange={(event) => setLeague(event.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="season" className={fieldLabel}>Starting season</Label>
+                <Input id="season" required value={seasonLabel} className={fieldInput} onChange={(event) => setSeasonLabel(event.target.value)} />
+              </div>
+            </div>
+            <Button
+              type="submit"
+              className="min-h-12 w-full rounded-xl bg-ov-accent text-[15px] font-medium text-ov-bg shadow-none hover:bg-ov-accent/90"
+              disabled={createMutation.isPending}
+            >
+              {createMutation.isPending ? "Creating…" : "Create career"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { summariseSeasons, type SnapshotStamp } from "./season-summary";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { z } from "zod";
@@ -644,25 +645,9 @@ export const listSeasonSummaries = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("player_snapshots")
-      .select("season_id, player_id, created_at")
+      .select("season_id, player_id, created_at, updated_at")
       .eq("career_id", data.careerId);
     if (error) throw new Error(error.message);
-
-    const bySeason = new Map<string, { players: Set<string>; first: string }>();
-    for (const row of rows ?? []) {
-      const entry = bySeason.get(row.season_id) ?? {
-        players: new Set<string>(),
-        first: row.created_at as string,
-      };
-      entry.players.add(row.player_id);
-      if ((row.created_at as string) < entry.first) entry.first = row.created_at as string;
-      bySeason.set(row.season_id, entry);
-    }
-    return Object.fromEntries(
-      [...bySeason].map(([seasonId, entry]) => [
-        seasonId,
-        { players: entry.players.size, importedAt: entry.first },
-      ]),
-    ) as Record<string, { players: number; importedAt: string }>;
+    return summariseSeasons((rows ?? []) as SnapshotStamp[]);
   });
 

@@ -45,6 +45,9 @@ const NAV_ITEMS = [
   { to: "/karrierer/$id/import", label: "Import", exact: false, Icon: Upload },
 ] as const;
 
+// Phones get five items; Import is a button on Squad instead.
+const BOTTOM_ITEMS = NAV_ITEMS.filter((item) => item.label !== "Import");
+
 
 function CareerLayout() {
   const { id } = useParams({ from: "/_authenticated/karrierer/$id" });
@@ -52,7 +55,7 @@ function CareerLayout() {
   const narrow = useRouterState({
     select: (state) => {
       const rest = state.location.pathname.replace(/\/$/, "").slice(`/karrierer/${id}`.length);
-      return rest === "" || rest === "/trup" || rest === "/taktik" || rest === "/marked";
+      return rest === "" || rest === "/trup" || rest === "/taktik" || rest === "/marked" || rest === "/akademi" || rest.startsWith("/spiller/");
     },
   });
   const { data } = useSuspenseQuery(careerDataQuery(id));
@@ -126,10 +129,10 @@ function CareerLayout() {
 
       <nav
         aria-label="Career bottom navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-ov-line bg-ov-bg pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-ov-line bg-ov-bg pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:hidden"
         style={{ minHeight: "calc(3.5rem + env(safe-area-inset-bottom))" }}
       >
-        {NAV_ITEMS.map((item) => (
+        {BOTTOM_ITEMS.map((item) => (
           <Link
             key={item.to}
             to={item.to}
@@ -138,7 +141,7 @@ function CareerLayout() {
             className="flex min-h-11 flex-col items-center justify-center gap-1 py-2 text-ov-muted transition-colors duration-200 data-[status=active]:text-ov-accent"
           >
             <item.Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
-            <span className="text-[10px] font-medium">{item.label}</span>
+            <span className="text-[11px]">{item.label}</span>
           </Link>
         ))}
       </nav>

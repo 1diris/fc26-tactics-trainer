@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { ArrowRight, Upload } from "lucide-react";
 import { CareerChallengeCard } from "@/components/career-challenge-card";
 import { careerDataQuery } from "@/lib/career-queries";
-import { averageOf, buildSquad, sortedSeasons, isContractExpiring, seasonStartYear } from "@/lib/squad";
+import { averageOf, buildSquad, sortedSeasons, isContractExpiring, seasonStartYear, squadHeadline } from "@/lib/squad";
 import { analyseSquadNeeds, NO_URGENT_NEEDS } from "@/lib/squad-needs";
 import { formatMoney } from "@/lib/football";
 
@@ -42,9 +42,9 @@ function CareerOverview() {
       <div className="minimal-overview space-y-10">
         <section className="py-8">
           <h2 className="text-xl font-medium">No squad data for {activeSeason?.label}</h2>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ov-muted">Upload your squad screenshots to see your players and the needs that matter.</p>
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ov-muted">Take photos of the Status and Finance tabs. TV photos work.</p>
           <Link to="/karrierer/$id/import" params={{ id }} className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg">
-            <Upload className="size-4" aria-hidden /> Upload screenshots
+            <Upload className="size-4" aria-hidden /> Import squad photos
           </Link>
         </section>
       </div>
@@ -52,7 +52,9 @@ function CareerOverview() {
   }
 
   const value = (row: (typeof rows)[number]) => row.current?.market_value ?? row.estimatedValue ?? 0;
-  const avgOvr = averageOf(rows.map((row) => row.current?.overall));
+  // Loaned-out players are counted in the squad but left out of Avg. OVR.
+  const headline = squadHeadline(rows);
+  const avgOvr = headline.avgOvr;
   const avgAge = averageOf(rows.map((row) => row.current?.age));
   const totalValue = rows.reduce((sum, row) => sum + value(row), 0);
   const expiring = rows.filter((row) => isContractExpiring(row, startYear));
@@ -66,7 +68,7 @@ function CareerOverview() {
       <section aria-labelledby="overview-rating">
         <h2 id="overview-rating" className="text-[13px] text-ov-muted">Avg. OVR</h2>
         <p className="mt-2 text-[56px] font-light leading-none tracking-[-0.04em] tabular-nums">{avgOvr != null ? avgOvr.toFixed(1) : "–"}</p>
-        <p className="mt-4 text-[13px] text-ov-muted">{rows.length} players · {formatMoney(totalValue || null)} · {avgAge != null ? avgAge.toFixed(1) : "–"} yrs</p>
+        <p className="mt-4 text-[13px] text-ov-muted">{headline.label} · {formatMoney(totalValue || null)} · {avgAge != null ? avgAge.toFixed(1) : "–"} yrs</p>
       </section>
 
       <section aria-labelledby="overview-attention">

@@ -262,6 +262,7 @@
  * that opens on top of the app: dialogs, side sheets, menus and notifications.
  */
 .minimal-overview-shell,
+.ov-page,
 .minimal-overview-dialog,
 .ov-dialog,
 .ov-sheet,
@@ -346,6 +347,7 @@
 }
 
 .minimal-overview-shell :where(h1, h2, h3, h4, p, a, button, span, label, input, select, th, td, summary),
+.ov-page :where(h1, h2, h3, h4, p, a, button, span, label, input, select, th, td, summary, li, dt, dd),
 .ov-header :where(a, button, span, div),
 .ov-dialog :where(h1, h2, h3, h4, p, a, button, span, label, input),
 .ov-sheet :where(h1, h2, h3, h4, p, a, button, span, label, input),
@@ -373,10 +375,21 @@
   max-width: 848px;
 }
 
-.minimal-overview-shell h1 {
+.minimal-overview-shell h1,
+.ov-page h1 {
   font-size: 26px;
   font-weight: 500;
   letter-spacing: -0.025em;
+}
+
+/* Pages outside a career (landing, sign-in, career list, challenges) share the same look. */
+.ov-page {
+  min-height: 100dvh;
+  background-color: var(--ov-bg);
+}
+
+.ov-page :where(h1, h2, h3, h4) {
+  letter-spacing: -0.02em;
 }
 
 /* Collapsed sections: a thin divider, a label and a chevron. */
@@ -451,6 +464,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .minimal-overview-shell *,
+  .ov-page *,
   .ov-dialog,
   .ov-dialog *,
   .ov-sheet,

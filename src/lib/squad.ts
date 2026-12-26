@@ -52,6 +52,23 @@ export function availableRows<T extends { onLoan?: boolean | undefined }>(rows: 
   return rows.filter((row) => row.onLoan !== true);
 }
 
+/**
+ * The headline numbers for a squad. Loaned-out players are still owned, so
+ * they are counted, but they do not play here and are left out of Avg. OVR.
+ */
+export function squadHeadline<T extends { onLoan?: boolean | undefined; current: { overall?: number | null } | null }>(
+  rows: readonly T[],
+): { players: number; onLoan: number; avgOvr: number | null; label: string } {
+  const available = availableRows(rows);
+  const onLoan = rows.length - available.length;
+  return {
+    players: rows.length,
+    onLoan,
+    avgOvr: averageOf(available.map((row) => row.current?.overall)),
+    label: `${rows.length} ${rows.length === 1 ? "player" : "players"}${onLoan > 0 ? ` · ${onLoan} on loan` : ""}`,
+  };
+}
+
 export function sortedSeasons(seasons: Season[]): Season[] {
   return [...seasons].sort((a, b) => a.sort_order - b.sort_order);
 }

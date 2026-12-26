@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowLeft, Trophy, RotateCcw, Plus, Minus, Loader2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Trophy, RotateCcw, Plus, Minus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
@@ -37,5 +37,221 @@ function ChallengePage() {
     } finally { if (!submitted && paths.length) await supabase.storage.from("challenge-screenshots").remove(paths); await refresh(); }
   }
   const objective = (item: { id: string; verify: import("@/lib/challenges/catalogue").Verify }, title: string, description?: string, goalPoints?: number, hard?: boolean) => <ChallengeObjective key={item.id} challenge={challenge} id={item.id} title={title} description={description} points={goalPoints} hard={hard} verify={item.verify} completion={completions[item.id]} history={data.history} busy={change.isPending || !data.progress} onToggle={(completed) => change.mutate({ action: "goal", goalId: item.id, completed })} onUpload={(files) => upload(item.id, files)} />;
-  return <div className="min-h-screen bg-ov-bg font-body text-ov-text"><AppHeader /><main className="mx-auto max-w-[1200px] px-5 py-8 pb-32"><Link to="/challenges" className="inline-flex min-h-11 items-center gap-2 text-sm text-ov-muted"><ArrowLeft className="size-4" />Challenges</Link><header className="mt-5"><p className="text-sm text-ov-accent">{challenge.club} · {challenge.league} · {challenge.game}</p><h1 className="mt-3 font-tight text-[40px] font-bold leading-tight tracking-normal sm:text-5xl">{challenge.title}</h1><p className="mt-3 text-lg text-ov-muted">{challenge.subtitle}</p><p className="mt-5 max-w-2xl text-sm leading-relaxed text-ov-muted">{challenge.description}</p><dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-y border-ov-line py-5">{[["Starting OVR", challenge.startingPoint.ovr], ["Transfer budget", challenge.startingPoint.transferBudget], ["Formation", challenge.startingPoint.formation], ...(challenge.startingPoint.europe ? [["Europa", challenge.startingPoint.europe]] : []), ["Seasons", challenge.seasons]].map(([label, value]) => <div key={label}><dt className="text-xs text-ov-muted">{label}</dt><dd className="mt-1 font-tight text-xl font-semibold">{value}</dd></div>)}</dl>{data.career && <p className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ov-muted">Linked to career: <Link to="/karrierer/$id" params={{ id: data.career.id }} className="text-ov-text underline-offset-4 hover:underline">{data.career.name}</Link><button type="button" disabled={unlinkMutation.isPending} onClick={() => unlinkMutation.mutate()} className="min-h-11 rounded-[10px] border border-ov-control px-3 text-xs text-ov-text">Unlink</button></p>}</header>{!data.progress && <div className="my-6"><Button disabled={startMutation.isPending} onClick={() => startMutation.mutate()} className="min-h-11 bg-ov-accent text-ov-bg shadow-none hover:bg-ov-accent/90">{startMutation.isPending ? <Loader2 className="animate-spin" /> : <Trophy />}Start challenge</Button></div>}<div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]"><div className="space-y-8"><section><h2 className="mb-4 font-tight text-xl font-semibold tracking-normal">Season goals</h2><div className="space-y-6">{challenge.seasonGoals.map((season) => <section key={season.season} className="overflow-hidden rounded-2xl border border-ov-border bg-ov-card"><header className="border-b border-ov-line p-5"><div className="flex items-center justify-between"><h3 className="font-tight text-lg font-semibold tracking-normal">Season {season.season} <span className="ml-2 text-sm text-ov-muted">{season.label}</span></h3><span className="font-tight text-sm text-ov-muted">{season.goals.reduce((sum, goal) => sum + (completions[goal.id]?.completed ? goal.points : 0), 0)} / {season.goals.reduce((sum, goal) => sum + goal.points, 0)} p</span></div><p className="mt-2 text-sm leading-relaxed text-ov-muted">{season.theme}</p></header>{season.goals.map((goal) => objective(goal, goal.text, undefined, goal.points))}</section>)}</div></section></div><aside className="space-y-6"><section className="overflow-hidden rounded-2xl border border-ov-border bg-ov-card"><h2 className="border-b border-ov-line p-5 font-tight text-xl font-semibold tracking-normal">House rules</h2>{challenge.rules.map((rule) => objective(rule, rule.title, rule.description, undefined, rule.type === "hard"))}</section><section className="rounded-2xl border border-ov-border bg-ov-card p-5"><h2 className="font-tight text-xl font-semibold tracking-normal">Penalties</h2>{challenge.penalties.map((penalty) => <div key={penalty.id} className="mt-4 border-t border-ov-line pt-4"><p className="text-sm font-medium">{penalty.trigger}</p><p className="mt-1 text-xs leading-relaxed text-ov-muted">{penalty.consequence}</p>{penalty.id === "p3" && <div className="mt-3 flex items-center justify-between"><span className="text-sm text-destructive">−5 p each</span><div className="flex items-center gap-3"><Button size="icon" variant="outline" className="size-11 border-ov-control bg-transparent shadow-none" title="Remove penalty" aria-label="Remove penalty" disabled={!data.progress || !data.progress.penalty_count || change.isPending} onClick={() => change.mutate({ action: "penalty", delta: -1 })}><Minus /></Button><span className="w-6 text-center font-tight text-lg">{data.progress?.penalty_count ?? 0}</span><Button size="icon" variant="outline" className="size-11 border-ov-control bg-transparent shadow-none" title="Add penalty" aria-label="Add penalty" disabled={!data.progress || change.isPending} onClick={() => change.mutate({ action: "penalty", delta: 1 })}><Plus /></Button></div></div>}</div>)}</section><section><h2 className="mb-3 font-tight text-xl font-semibold tracking-normal">Manager ranks</h2><div className="space-y-3">{challenge.ranks.map((item) => <div key={item.title} className={`rounded-2xl border bg-ov-card p-4 ${rank?.title === item.title ? "border-ov-accent" : "border-ov-border"}`}><p className={`font-tight font-semibold ${rank?.title === item.title ? "text-ov-accent" : "text-ov-text"}`}>{item.title}</p><p className="mt-1 text-xs text-ov-muted">{item.min}–{item.max ?? challenge.maxPoints} points{rank?.title === item.title ? " · Current rank" : ""}</p></div>)}</div></section>{data.progress && <section className="border-t border-ov-line pt-5">{confirmReset ? <><p className="text-sm">Reset all checkboxes and penalties?</p><p className="mt-1 text-xs text-ov-muted">Screenshot history and upload limits are retained.</p><div className="mt-3 flex gap-3"><Button variant="destructive" disabled={change.isPending} onClick={() => change.mutate({ action: "reset" })}>Reset challenge</Button><Button variant="outline" onClick={() => setConfirmReset(false)}>Cancel</Button></div></> : <Button variant="ghost" className="min-h-11 text-ov-muted" onClick={() => setConfirmReset(true)}><RotateCcw />Reset challenge</Button>}</section>}</aside></div></main><div className="fixed inset-x-0 bottom-0 z-30 border-t border-ov-border bg-ov-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"><div className="mx-auto flex max-w-[1200px] items-center gap-5 px-5 py-4"><Trophy className="hidden size-5 text-ov-accent sm:block" /><div className="min-w-0"><p className="font-tight font-semibold">{points} / {challenge.maxPoints} p</p><p className="truncate text-xs text-ov-muted">{rank?.title}</p></div><progress max={challenge.maxPoints} value={Math.max(0, points)} aria-label="Challenge points" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-ov-control [&::-webkit-progress-value]:bg-ov-accent [&::-moz-progress-bar]:bg-ov-accent" /></div></div></div>;
+  const facts: [string, string | number][] = [
+    ["Starting OVR", challenge.startingPoint.ovr],
+    ["Transfer budget", challenge.startingPoint.transferBudget],
+    ["Formation", challenge.startingPoint.formation],
+    ...(challenge.startingPoint.europe ? ([["Europa", challenge.startingPoint.europe]] as [string, string][]) : []),
+    ["Seasons", challenge.seasons],
+  ];
+  const quiet =
+    "inline-flex min-h-11 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-50";
+  const label = "text-[13px] text-ov-muted";
+  const penaltyCount = data.progress?.penalty_count ?? 0;
+
+  return (
+    <div className="ov-page text-ov-text">
+      <AppHeader />
+      <main className="mx-auto max-w-[848px] px-6 pb-36 pt-6">
+        <Link
+          to="/challenges"
+          className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ov-muted transition-colors duration-200 hover:text-ov-text"
+        >
+          <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+          Challenges
+        </Link>
+
+        <header className="mt-4">
+          <p className={label}>
+            {challenge.club} · {challenge.league} · {challenge.game}
+          </p>
+          <h1 className="mt-2">{challenge.title}</h1>
+          <p className="mt-2 text-[15px] text-ov-muted">{challenge.subtitle}</p>
+          <p className="mt-4 text-[15px] leading-relaxed text-ov-muted">{challenge.description}</p>
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t border-ov-line sm:grid-cols-3">
+            {facts.map(([name, value]) => (
+              <div key={name} className="border-b border-ov-line py-4">
+                <dt className={label}>{name}</dt>
+                <dd className="mt-1 text-[15px]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {data.career && (
+            <p className="mt-4 flex flex-wrap items-center gap-3 text-[15px] text-ov-muted">
+              <span>
+                Linked to career:{" "}
+                <Link to="/karrierer/$id" params={{ id: data.career.id }} className="text-ov-text underline underline-offset-4">
+                  {data.career.name}
+                </Link>
+              </span>
+              <button type="button" disabled={unlinkMutation.isPending} onClick={() => unlinkMutation.mutate()} className={quiet}>
+                Unlink
+              </button>
+            </p>
+          )}
+        </header>
+
+        {!data.progress && (
+          <div className="mt-8">
+            <Button
+              disabled={startMutation.isPending}
+              onClick={() => startMutation.mutate()}
+              className="min-h-12 w-full rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg shadow-none hover:bg-ov-accent/90 sm:w-auto"
+            >
+              {startMutation.isPending ? <Loader2 className="animate-spin" /> : <Trophy />}
+              Start challenge
+            </Button>
+          </div>
+        )}
+
+        <section className="mt-10" aria-labelledby="season-goals-heading">
+          <h2 id="season-goals-heading" className={label}>Season goals</h2>
+          <div className="mt-2 space-y-10">
+            {challenge.seasonGoals.map((season) => (
+              <section key={season.season}>
+                <header className="border-b border-ov-line py-4">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4">
+                    <h3 className="text-[17px] font-medium">
+                      Season {season.season} <span className="font-normal text-ov-muted">· {season.label}</span>
+                    </h3>
+                    <span className="text-[13px] tabular-nums text-ov-muted">
+                      {season.goals.reduce((sum, goal) => sum + (completions[goal.id]?.completed ? goal.points : 0), 0)} /{" "}
+                      {season.goals.reduce((sum, goal) => sum + goal.points, 0)} p
+                    </span>
+                  </div>
+                  <p className="mt-2 text-[13px] leading-relaxed text-ov-muted">{season.theme}</p>
+                </header>
+                {season.goals.map((goal) => objective(goal, goal.text, undefined, goal.points))}
+              </section>
+            ))}
+          </div>
+        </section>
+
+        <div className="mt-10 border-t border-ov-line">
+          <details className="ov-section">
+            <summary>
+              House rules <ChevronDown className="ov-chevron size-4" aria-hidden />
+            </summary>
+            <div className="pb-2">
+              {challenge.rules.map((rule) => objective(rule, rule.title, rule.description, undefined, rule.type === "hard"))}
+            </div>
+          </details>
+
+          <details className="ov-section">
+            <summary>
+              <span>
+                Penalties{penaltyCount > 0 && <span className="text-ov-muted"> · {penaltyCount}</span>}
+              </span>
+              <ChevronDown className="ov-chevron size-4" aria-hidden />
+            </summary>
+            <div className="pb-6">
+              {challenge.penalties.map((penalty) => (
+                <div key={penalty.id} className="border-t border-ov-line py-4 first:border-t-0 first:pt-0">
+                  <p className="text-[15px]">{penalty.trigger}</p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">{penalty.consequence}</p>
+                  {penalty.id === "p3" && (
+                    <div className="mt-3 flex items-center justify-between gap-4">
+                      <span className="text-[13px] text-ov-muted">−5 p each</span>
+                      <div className="flex items-center gap-3">
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="size-11 rounded-xl border-ov-line bg-transparent shadow-none"
+                          title="Remove penalty"
+                          aria-label="Remove penalty"
+                          disabled={!data.progress || !data.progress.penalty_count || change.isPending}
+                          onClick={() => change.mutate({ action: "penalty", delta: -1 })}
+                        >
+                          <Minus />
+                        </Button>
+                        <span className="w-6 text-center text-xl tabular-nums">{penaltyCount}</span>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="size-11 rounded-xl border-ov-line bg-transparent shadow-none"
+                          title="Add penalty"
+                          aria-label="Add penalty"
+                          disabled={!data.progress || change.isPending}
+                          onClick={() => change.mutate({ action: "penalty", delta: 1 })}
+                        >
+                          <Plus />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </details>
+
+          <details className="ov-section">
+            <summary>
+              <span>
+                Manager ranks{rank && <span className="text-ov-muted"> · {rank.title}</span>}
+              </span>
+              <ChevronDown className="ov-chevron size-4" aria-hidden />
+            </summary>
+            <ul className="pb-4">
+              {challenge.ranks.map((item) => (
+                <li key={item.title} className="flex items-baseline justify-between gap-4 py-2 text-[15px]">
+                  <span className={rank?.title === item.title ? "font-medium" : "text-ov-muted"}>
+                    {item.title}
+                    {rank?.title === item.title ? " · Current rank" : ""}
+                  </span>
+                  <span className="shrink-0 text-[13px] tabular-nums text-ov-muted">
+                    {item.min}–{item.max ?? challenge.maxPoints} points
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+
+        {data.progress && (
+          <section className="mt-6">
+            {confirmReset ? (
+              <>
+                <p className="text-[15px]">Reset all checkboxes and penalties?</p>
+                <p className="mt-1 text-[13px] text-ov-muted">Screenshot history and upload limits are retained.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" className={`${quiet} border-ov-danger text-ov-danger`} disabled={change.isPending} onClick={() => change.mutate({ action: "reset" })}>
+                    Reset challenge
+                  </button>
+                  <button type="button" className={quiet} onClick={() => setConfirmReset(false)}>
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ov-muted transition-colors duration-200 hover:text-ov-text"
+                onClick={() => setConfirmReset(true)}
+              >
+                <RotateCcw className="size-4" strokeWidth={1.75} aria-hidden />
+                Reset challenge
+              </button>
+            )}
+          </section>
+        )}
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ov-line bg-ov-card pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        <div className="mx-auto flex max-w-[848px] items-center gap-5 px-6 py-4">
+          <div className="min-w-0 shrink-0">
+            <p className="text-[15px] font-medium tabular-nums">
+              {points} / {challenge.maxPoints} p
+            </p>
+            <p className="truncate text-[13px] text-ov-muted">{rank?.title}</p>
+          </div>
+          <progress
+            max={challenge.maxPoints}
+            value={Math.max(0, points)}
+            aria-label="Challenge points"
+            className="h-1 min-w-0 flex-1 overflow-hidden rounded-xl [&::-moz-progress-bar]:bg-ov-muted [&::-webkit-progress-bar]:bg-ov-line [&::-webkit-progress-value]:bg-ov-muted"
+          />
+        </div>
+      </div>
+    </div>
+  );
 }

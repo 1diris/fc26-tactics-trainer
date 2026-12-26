@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +25,7 @@ import { diffCounts, diffDrafts, type DiffField } from "@/lib/import-diff";
 import { formatMoney, formatWage } from "@/lib/football";
 import { PositionSelect } from "@/components/position-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Check, Loader2, Trash2, UploadCloud } from "lucide-react";
+import { ArrowRight, ChevronDown, Loader2, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/import")({
   staticData: { sitemap: false },
@@ -230,9 +230,9 @@ function ImportPage() {
         ? "text-ov-muted"
         : numeric > 0
           ? "text-ov-accent"
-          : "text-ov-warn";
+          : "text-ov-muted";
     return (
-      <div className={`mt-1 text-[11px] tabular-nums ${tone}`}>
+      <div className={`mt-1 whitespace-nowrap text-[13px] tabular-nums ${tone}`}>
         {formatDiffValue(field, change.before)} → {formatDiffValue(field, change.after)}
         {numeric !== null && numeric !== 0 ? ` (${numeric > 0 ? "+" : ""}${numeric})` : ""}
       </div>
@@ -577,6 +577,7 @@ function ImportPage() {
       void queryClient.invalidateQueries({ queryKey: ["career", id] });
       void queryClient.invalidateQueries({ queryKey: ["careers"] });
       void queryClient.invalidateQueries({ queryKey: ["youth", id] });
+      void queryClient.invalidateQueries({ queryKey: ["season-summaries", id] });
       const squadTotal = result.squad.created + result.squad.updated;
       const youthTotal = result.youth.created + result.youth.updated;
       void closeReview("approved");
@@ -610,7 +611,7 @@ function ImportPage() {
     <Input
       type="number"
       inputMode="numeric"
-      className="h-8 w-full min-w-14 rounded-lg border-ov-control bg-transparent px-2 text-right text-sm tabular-nums"
+      className={`h-10 w-full rounded-xl border-ov-line bg-transparent px-2 text-right text-base tabular-nums sm:text-[15px] ${field === "market_value" ? "min-w-32" : field === "wage" ? "min-w-24" : "min-w-16"}`}
       value={draft[field] ?? ""}
       onChange={(event) =>
         patchDraft(index, {
@@ -621,288 +622,197 @@ function ImportPage() {
   );
 
   const OUTLINE =
-    "inline-flex h-9 items-center justify-center rounded-[10px] border border-ov-control px-3 text-sm font-medium text-ov-text hover:bg-ov-line disabled:opacity-50";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-50";
   const PRIMARY =
-    "inline-flex h-9 items-center justify-center rounded-[10px] bg-ov-accent px-3 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50";
-  const CARD = "rounded-2xl border border-ov-border bg-ov-card";
-
-  const tips = [
-    "Add the Status tab for OVR and the Finance tab for value, wage and contract",
-    "A screenshot or a photo of the TV both work",
-    "Upload several images to cover the whole squad",
-  ];
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg transition-opacity duration-200 hover:opacity-90 disabled:opacity-50";
+  const LABEL = "text-[13px] text-ov-muted";
+  const SLIM_ROW =
+    "overview-row flex min-h-16 w-full items-center justify-between gap-4 border-b border-ov-line py-3 text-left text-[15px]";
   const saveBlocked = saveMutation.isPending || needChoice > 0 || !allPhotosIn;
+  const reviewing = Boolean(drafts && drafts.length > 0);
+
+  // Presentation only: the newest round of photos is shown, older ones are folded away.
+  const importRows = imports.data ?? [];
+  const newest = importRows[0];
+  const latestRows = newest
+    ? importRows.filter((row) => (newest.batch_id ? row.batch_id === newest.batch_id : row.id === newest.id))
+    : [];
+  const olderRows = importRows.filter((row) => !latestRows.includes(row));
+  const now = Date.now();
+  const dateTime = (value: string) =>
+    new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const latestWords = new Map<string, number>();
+  for (const row of latestRows) {
+    const word = importStatusLabel(row, now).split(" · ")[0] ?? "";
+    latestWords.set(word, (latestWords.get(word) ?? 0) + 1);
+  }
+  const latestStatus =
+    latestWords.size === 1
+      ? [...latestWords.keys()][0]
+      : [...latestWords].map(([word, count]) => `${count} ${word.toLowerCase()}`).join(" · ");
+  const canRetryRow = (row: (typeof importRows)[number]) =>
+    photoState(row, now) === "failed" && row.status !== "discarded" && !batchData?.batchId;
+  const importRow = (row: (typeof importRows)[number]) => (
+    <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-ov-line py-3 text-[15px]">
+      <span className="min-w-0">
+        <span className="block truncate">{importStatusLabel(row, now)}</span>
+        <span className="mt-1 block truncate text-[13px] text-ov-muted">
+          {dateTime(row.created_at)}
+          {row.file_name ? ` · ${row.file_name}` : ""}
+        </span>
+      </span>
+      {canRetryRow(row) ? (
+        <button
+          type="button"
+          className={`${OUTLINE} shrink-0`}
+          disabled={retryMutation.isPending}
+          onClick={() => retryMutation.mutate([row.id])}
+        >
+          Try again
+        </button>
+      ) : (
+        <span />
+      )}
+    </li>
+  );
 
   return (
-    <div className={`space-y-6 text-ov-text ${drafts && drafts.length > 0 ? "pb-24" : ""}`}>
-      <div>
-        <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">Import</h1>
-        <p className="mt-1 text-sm text-ov-muted">Upload squad screenshots to create a new snapshot</p>
-      </div>
-
-      {busy && (
-        <div role="status" className="flex items-start gap-3 rounded-2xl border border-ov-border bg-ov-card px-5 py-4">
-          <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-ov-accent" />
-          <div className="min-w-0">
-            <p className="text-sm font-medium">
-              {uploading
-                ? `Uploading photos · ${serverPhotos.length} of ${photoTotal} sent`
-                : `Reading photos · ${readCount} of ${photoTotal} done`}
-            </p>
-            <p className="mt-1 text-xs text-ov-muted">
-              {uploading
-                ? "Keep the app open until all photos are sent. Reading then continues on its own."
-                : "You can lock your phone or leave the app. Reading continues, and the result will be waiting here."}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {unreadWarning && !uploading && (
-        <div
-          role="alert"
-          className="grid gap-3 rounded-2xl border border-amber-400/40 bg-ov-card px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+    <div className={`text-ov-text ${reviewing ? "pb-28" : ""}`}>
+      <div className="mx-auto max-w-[800px] space-y-6">
+        <section
+          aria-labelledby="import-heading"
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!uploading) setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragActive(false);
+            if (!uploading) handleFiles(event.dataTransfer.files);
+          }}
+          className={`rounded-xl outline-offset-[12px] transition-colors duration-200 ${dragActive ? "outline outline-1 outline-ov-muted" : ""}`}
         >
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-amber-400">{unreadWarning}</p>
-            <ul className="mt-1 space-y-0.5 text-xs text-ov-muted">
-              {[...serverFailed.map((photo) => ({ key: photo.id, name: photo.name, error: photo.error ?? "" })), ...localFailed].map(
-                (entry) => (
-                  <li key={entry.key} className="truncate">
-                    {entry.name}
-                    {entry.error ? ` — ${entry.error}` : ""}
-                  </li>
-                ),
-              )}
-            </ul>
-            <p className="mt-1 text-xs text-ov-muted">Nothing can be saved until every photo is read or skipped.</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={`${PRIMARY} min-h-11`}
-              disabled={retryMutation.isPending}
-              onClick={retryUnread}
-            >
-              Try again
-            </button>
-            <button
-              type="button"
-              className={`${OUTLINE} min-h-11`}
-              aria-label="Skip the unread photos"
-              disabled={skipMutation.isPending}
-              onClick={skipUnread}
-            >
-              Skip
-            </button>
-          </div>
-        </div>
-      )}
+          <h2 id="import-heading" className={LABEL}>
+            Import{activeSeason ? ` · ${activeSeason.label}` : ""}
+          </h2>
+          <p className="mt-2 text-[15px] leading-relaxed">
+            Take photos of the Status and Finance tabs. TV photos work.
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(event) => handleFiles(event.target.files)}
+          />
+          <button
+            type="button"
+            className={`${reviewing ? OUTLINE : PRIMARY} mt-6 w-full sm:w-auto`}
+            disabled={uploading || !activeSeason}
+            onClick={() => fileRef.current?.click()}
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Uploading…
+              </>
+            ) : (
+              "Choose from photos"
+            )}
+          </button>
+          <p className="pointer-only mt-3 text-[13px] text-ov-muted">Or drop the photos here.</p>
+        </section>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-6">
-          {/* Upload */}
-          <section className={`${CARD} p-5`}>
-            <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">
-              Upload screenshots{activeSeason ? ` · ${activeSeason.label}` : ""}
-            </h2>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(event) => handleFiles(event.target.files)}
-            />
-            <div
-              role="button"
-              tabIndex={0}
-              aria-disabled={uploading}
-              onClick={() => !uploading && fileRef.current?.click()}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !uploading) fileRef.current?.click();
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                if (!uploading) setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragActive(false);
-                if (!uploading) handleFiles(event.dataTransfer.files);
-              }}
-              className={`mt-4 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition ${
-                uploading
-                  ? "cursor-default border-[#3a3a3a] opacity-70"
-                  : dragActive
-                    ? "border-ov-accent bg-ov-accent/5"
-                    : "border-[#3a3a3a] hover:border-ov-control"
-              }`}
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ov-accent/10">
-                <UploadCloud className="h-5 w-5 text-ov-accent" />
-              </span>
-              <div>
-                <p className="font-tight text-sm font-semibold">
-                  <span className="touch-only">Add squad photos</span>
-                  <span className="pointer-only">Drop squad screenshots here</span>
-                </p>
-                <p className="mt-1 text-xs text-ov-muted">
-                  <span className="touch-only">Choose several photos at once for a full squad</span>
-                  <span className="pointer-only">PNG or JPG · several images for a full squad</span>
-                </p>
-              </div>
+        {busy && (
+          <div role="status" className="flex items-start gap-3 rounded-xl bg-ov-card p-4">
+            <Loader2 className="mt-1 h-4 w-4 shrink-0 animate-spin text-ov-muted" aria-hidden />
+            <div className="min-w-0">
+              <p className="text-[15px]">
+                {uploading
+                  ? `Uploading photos · ${serverPhotos.length} of ${photoTotal} sent`
+                  : `Reading photos · ${readCount} of ${photoTotal} done`}
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">
+                {uploading
+                  ? "Keep the app open until all photos are sent. Reading then continues on its own."
+                  : "You can lock your phone or leave the app. Reading continues, and the result will be waiting here."}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {unreadWarning && !uploading && (
+          <div
+            role="alert"
+            className="grid gap-4 rounded-xl bg-ov-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+          >
+            <div className="min-w-0">
+              <p className="text-[15px] font-medium text-ov-warn">{unreadWarning}</p>
+              <ul className="mt-2 space-y-1 text-[13px] text-ov-muted">
+                {[...serverFailed.map((photo) => ({ key: photo.id, name: photo.name, error: photo.error ?? "" })), ...localFailed].map(
+                  (entry) => (
+                    <li key={entry.key} className="truncate">
+                      {entry.name}
+                      {entry.error ? ` — ${entry.error}` : ""}
+                    </li>
+                  ),
+                )}
+              </ul>
+              <p className="mt-2 text-[13px] text-ov-muted">Nothing can be saved until every photo is read or skipped.</p>
+            </div>
+            <div className="flex gap-2">
               <button
                 type="button"
-                className={PRIMARY}
-                disabled={uploading || !activeSeason}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  fileRef.current?.click();
-                }}
+                className={`${OUTLINE} border-ov-text`}
+                disabled={retryMutation.isPending}
+                onClick={retryUnread}
               >
-                {uploading ? (
-                  <>
-                    <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
-                    Uploading…
-                  </>
-                ) : (
-                  <>
-                    <span className="touch-only">Choose from photos</span>
-                    <span className="pointer-only">Choose files</span>
-                  </>
-                )}
+                Try again
+              </button>
+              <button
+                type="button"
+                className={OUTLINE}
+                aria-label="Skip the unread photos"
+                disabled={skipMutation.isPending}
+                onClick={skipUnread}
+              >
+                Skip
               </button>
             </div>
-            <p className="mt-4 text-xs text-ov-muted">
-              Use the squad screen in FC 26: the Status tab shows OVR and squad role, the Finance
-              tab shows value, wage and contract. Up to {MAX_FILES} screenshots or TV photos at a
-              time — the two tabs are merged per player into one approval list. Once the photos
-              are uploaded you can lock your phone: they are read in the background.
-            </p>
-            {hasExistingSquad && (
-              <p className="mt-2 text-xs text-ov-muted">
-                You already have {data.players.length} players. Follow-up screenshots update existing
-                players with new OVR, value, wage and contract — only completely new names are
-                created, and players not in the images are left untouched.
-              </p>
-            )}
-          </section>
-
-          {/* Snapshots */}
-          <section className={`${CARD} p-5`}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">Snapshots</h2>
-              <span className="text-xs text-ov-muted">One per season</span>
-            </div>
-            <ul className="mt-2 divide-y divide-ov-line">
-              {seasons.map((season) => {
-                const isCurrent = season.id === activeSeason?.id;
-                const summary = summaries.data?.[season.id];
-                return (
-                  <li key={season.id} className="flex items-center gap-3 py-3">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${isCurrent ? "bg-ov-accent" : "bg-[#3a3a3a]"}`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-tight text-sm font-semibold">Season {season.label}</span>
-                        {isCurrent && <span className="text-[11px] text-ov-muted">Current</span>}
-                      </div>
-                      <p className="mt-0.5 text-xs text-ov-muted">
-                        {summary
-                          ? `${summary.players} players · imported ${new Date(summary.importedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
-                          : "No snapshot yet"}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className={`${OUTLINE} h-8`}
-                      onClick={() =>
-                        void navigate({ to: "/karrierer/$id/trup", params: { id } })
-                      }
-                    >
-                      View
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        </div>
-
-        <div className="space-y-6">
-          {/* FC 26 database */}
-          <section className={`${CARD} p-5`}>
-            <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">FC 26 database</h2>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-tight text-[28px] font-bold tracking-[-0.03em]">{matchedCount}</span>
-              <span className="text-sm text-ov-muted">/ {totalPlayers}</span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#1f1f1f]">
-              <div
-                className="h-full rounded-full bg-ov-accent transition-all"
-                style={{ width: `${totalPlayers > 0 ? (matchedCount / totalPlayers) * 100 : 0}%` }}
-              />
-            </div>
-            <p className="mt-3 text-xs text-ov-muted">
-              Matched players get their starting OVR, potential and portrait from the FC 26
-              database.
-            </p>
-            <button
-              type="button"
-              className={`${OUTLINE} mt-4`}
-              disabled={matchMutation.isPending || totalPlayers === 0}
-              onClick={() => matchMutation.mutate()}
-            >
-              {matchMutation.isPending ? "Matching…" : "Match squad"}
-            </button>
-          </section>
-
-          {/* Tips */}
-          <section className={`${CARD} p-5`}>
-            <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">For the best result</h2>
-            <ul className="mt-3 space-y-3">
-              {tips.map((tip) => (
-                <li key={tip} className="flex gap-2.5 text-sm">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-ov-accent" />
-                  <span className="text-ov-muted">{tip}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+          </div>
+        )}
       </div>
 
       {drafts && drafts.length > 0 && (
-        <section className={CARD}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ov-line p-5">
+        <section aria-label="Review players" className="mt-10 border-t border-ov-line">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ov-line py-6">
             <div>
-              <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">
+              <h2 className="text-xl font-medium tracking-[-0.02em]">
                 Review {drafts.length} players
               </h2>
-              <p className="mt-1 text-sm text-ov-muted">
+              <p className="mt-2 text-[15px] text-ov-muted">
                 Correct fields the AI was unsure about (marked in yellow) before you save.
               </p>
-              <p className="mt-1 text-sm">
-                <span className="font-medium text-ov-accent">{counts.created} new</span>
+              <p className="mt-2 text-[13px]">
+                <span>{counts.created} new</span>
                 <span className="text-ov-muted"> · </span>
-                <span className="font-medium">{counts.updated} updated</span>
+                <span>{counts.updated} updated</span>
                 <span className="text-ov-muted"> · {counts.unchanged} unchanged</span>
               </p>
-              <p className="mt-1 text-sm">
-                <span className="font-medium">{squadDrafts.length} to the squad</span>
+              <p className="mt-1 text-[13px]">
+                <span>{squadDrafts.length} to the squad</span>
                 <span className="text-ov-muted"> · </span>
-                <span className="font-medium text-violet-400">{youthDrafts.length} to the academy</span>
+                <span>{youthDrafts.length} to the academy</span>
               </p>
               {noOvrWarning && (
-                <p className="mt-2 text-sm font-medium text-amber-400" role="status">
+                <p className="mt-2 text-[15px] text-ov-warn" role="status">
                   {noOvrWarning}
                 </p>
               )}
               {needChoice > 0 && (
-                <p className="mt-2 text-sm font-medium text-amber-400" role="status">
+                <p className="mt-2 text-[15px] text-ov-warn" role="status">
                   {needChoice === 1 ? "1 player needs" : `${needChoice} players need`} your choice — pick the
                   squad player in the list before saving.
                 </p>
@@ -918,7 +828,7 @@ function ImportPage() {
               {hasExistingSquad && (
                 <button
                   type="button"
-                  className={`${OUTLINE} ${onlyChanges ? "border-ov-accent text-ov-accent" : ""}`}
+                  className={`${OUTLINE} ${onlyChanges ? "border-ov-text" : ""}`}
                   onClick={() => setOnlyChanges((value) => !value)}
                 >
                   {onlyChanges ? "Show all" : "Show only changes"}
@@ -926,28 +836,20 @@ function ImportPage() {
               )}
               <button
                 type="button"
-                className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm font-medium text-ov-muted hover:text-ov-text"
+                className="inline-flex min-h-11 items-center rounded-xl px-3 text-[15px] text-ov-muted transition-colors duration-200 hover:text-ov-text"
                 onClick={() => void closeReview("discarded")}
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                className={PRIMARY}
-                disabled={saveBlocked}
-                onClick={() => saveMutation.mutate()}
-              >
-                {saveMutation.isPending ? "Saving…" : "Save"}
               </button>
             </div>
           </div>
 
           {missingPlayers.length > 0 && (
-            <div className="border-b border-ov-line px-5 py-4" role="group" aria-label="Players not found in the photos">
-              <p className="text-sm font-medium">
+            <div className="border-b border-ov-line py-6" role="group" aria-label="Players not found in the photos">
+              <p className="text-[15px] font-medium">
                 {missingPlayers.length} squad {missingPlayers.length === 1 ? "player was" : "players were"} not found in the photos
               </p>
-              <p className="mt-1 text-xs text-ov-muted">
+              <p className="mt-1 text-[13px] text-ov-muted">
                 Sold or still here? Nobody is removed unless you choose Sold.
               </p>
               <ul className="mt-2 divide-y divide-ov-line">
@@ -955,7 +857,7 @@ function ImportPage() {
                   const sold = removeIds.has(player.id);
                   const here = keepIds.has(player.id);
                   const choice = (active: boolean, danger: boolean) =>
-                    `inline-flex min-h-11 items-center rounded-[10px] border px-3 text-sm font-medium ${
+                    `inline-flex min-h-11 items-center rounded-xl border px-3 text-[15px] transition-colors duration-200 ${
                       active
                         ? danger
                           ? "border-ov-warn text-ov-warn"
@@ -964,7 +866,7 @@ function ImportPage() {
                     }`;
                   return (
                     <li key={player.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2">
-                      <span className="min-w-0 truncate text-sm">{player.name}</span>
+                      <span className="min-w-0 truncate text-[15px]">{player.name}</span>
                       <span className="flex shrink-0 gap-2">
                         <button
                           type="button"
@@ -993,19 +895,17 @@ function ImportPage() {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[860px] text-[15px]">
               <thead>
-                <tr className="border-b border-ov-line text-[11px] uppercase tracking-wider text-ov-muted">
-                  <th className="px-3 py-2 text-left font-medium">Saved to</th>
-                  <th className="px-3 py-2 text-left font-medium">Status</th>
-                  <th className="px-3 py-2 text-left font-medium">Name</th>
-                  <th className="px-3 py-2 text-left font-medium">Pos</th>
-                  <th className="px-3 py-2 text-right font-medium">OVR</th>
-                  <th className="px-3 py-2 text-right font-medium">POT</th>
-                  <th className="px-3 py-2 text-right font-medium">Age</th>
-                  <th className="px-3 py-2 text-right font-medium">Value</th>
-                  <th className="px-3 py-2 text-right font-medium">Wage</th>
-                  <th className="px-3 py-2 text-left font-medium">Contract</th>
+                <tr className="border-b border-ov-line text-[13px] text-ov-muted">
+                  <th className="py-3 pr-3 text-left font-normal">Name</th>
+                  <th className="py-3 pr-3 text-left font-normal">Pos</th>
+                  <th className="px-3 py-3 text-right font-normal">OVR</th>
+                  <th className="px-3 py-3 text-right font-normal">POT</th>
+                  <th className="px-3 py-3 text-right font-normal">Age</th>
+                  <th className="px-3 py-3 text-right font-normal">Value</th>
+                  <th className="px-3 py-3 text-right font-normal">Wage</th>
+                  <th className="py-3 pr-3 text-left font-normal">Contract</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
@@ -1022,37 +922,39 @@ function ImportPage() {
                   if (onlyChanges && !isYouth && !isNew && !mustChoose && changedCount === 0) return null;
                   const uncertain = new Set(draft.uncertain_fields ?? []);
                   const cell = (field: string) =>
-                    uncertain.has(field) ? "bg-amber-500/10" : undefined;
+                    uncertain.has(field) ? "bg-ov-warn/10" : undefined;
                   return (
                     <tr key={`${draft.name}-${index}`} className="border-b border-ov-line last:border-b-0">
-                      <td className="px-3 py-1.5 align-top">
-                        <div className="inline-flex overflow-hidden rounded-lg border border-ov-control">
+                      <td className={`py-2 pr-2 align-top ${cell("name") ?? ""}`}>
+                        <Input
+                          className="h-10 w-44 rounded-xl border-ov-line bg-transparent text-base sm:text-[15px]"
+                          value={draft.name}
+                          onChange={(event) =>
+                            patchDraft(index, { name: event.target.value, match_player_id: null, as_new: false })
+                          }
+                        />
+                        <div className="mt-1.5 flex w-44 items-center justify-between gap-2">
+                        <div className="inline-flex overflow-hidden rounded-xl border border-ov-line">
                           <button
                             type="button"
-                            className={`px-2 py-1 text-[11px] font-medium ${isYouth ? "text-ov-muted" : "bg-ov-accent/15 text-ov-accent"}`}
+                            aria-pressed={!isYouth}
+                            className={`min-h-10 px-2.5 text-[13px] transition-colors duration-200 ${isYouth ? "text-ov-muted" : "bg-ov-line text-ov-text"}`}
                             onClick={() => patchDraft(index, { target: "squad" })}
                           >
                             Squad
                           </button>
                           <button
                             type="button"
-                            className={`px-2 py-1 text-[11px] font-medium ${isYouth ? "bg-violet-500/15 text-violet-400" : "text-ov-muted"}`}
+                            aria-pressed={isYouth}
+                            className={`min-h-10 px-2.5 text-[13px] transition-colors duration-200 ${isYouth ? "bg-ov-line text-ov-text" : "text-ov-muted"}`}
                             onClick={() => patchDraft(index, { target: "youth" })}
                           >
                             Academy
                           </button>
                         </div>
-                      </td>
-                      <td className="px-3 py-1.5 align-top">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            mustChoose
-                              ? "bg-amber-500/15 text-amber-400"
-                              : isNew
-                              ? "bg-ov-accent/15 text-ov-accent"
-                              : changedCount > 0
-                                ? "border border-ov-control text-ov-accent"
-                                : "border border-ov-control text-ov-muted"
+                          className={`inline-flex min-h-10 items-center whitespace-nowrap text-[13px] ${
+                            mustChoose ? "text-ov-warn" : isNew || changedCount > 0 ? "text-ov-text" : "text-ov-muted"
                           }`}
                         >
                           {isYouth
@@ -1065,17 +967,9 @@ function ImportPage() {
                                 ? "Updated"
                                 : "Unchanged"}
                         </span>
-                      </td>
-                      <td className={`px-3 py-1.5 ${cell("name") ?? ""}`}>
-                        <Input
-                          className="h-8 w-40 rounded-lg border-ov-control bg-transparent text-sm"
-                          value={draft.name}
-                          onChange={(event) =>
-                            patchDraft(index, { name: event.target.value, match_player_id: null, as_new: false })
-                          }
-                        />
+                        </div>
                         {showChoice && (
-                          <div className="mt-1.5 w-40">
+                          <div className="mt-1.5 w-44">
                             <Select
                               value={draft.as_new ? "__new" : (draft.match_player_id ?? "")}
                               onValueChange={(value) =>
@@ -1089,7 +983,7 @@ function ImportPage() {
                             >
                               <SelectTrigger
                                 aria-label={`Choose player for ${draft.name}`}
-                                className={`h-8 w-full rounded-lg bg-transparent text-xs ${mustChoose ? "border-amber-400 text-amber-400" : "border-ov-control"}`}
+                                className={`h-10 w-full rounded-xl bg-transparent text-[13px] ${mustChoose ? "border-ov-warn text-ov-warn" : "border-ov-line"}`}
                               >
                                 <SelectValue placeholder="Choose player" />
                               </SelectTrigger>
@@ -1109,12 +1003,12 @@ function ImportPage() {
                               </SelectContent>
                             </Select>
                             {mustChoose && resolution?.status === "choose" && (
-                              <div className="mt-1 text-[11px] text-amber-400">{resolution.reason}</div>
+                              <div className="mt-1 text-[13px] text-ov-warn">{resolution.reason}</div>
                             )}
                           </div>
                         )}
                         {!isYouth && (
-                          <label className="mt-1.5 flex min-h-6 w-40 items-center gap-2 text-[11px] text-ov-muted">
+                          <label className="mt-1 flex min-h-10 w-44 cursor-pointer items-center gap-2 text-[13px] text-ov-muted">
                             <input
                               type="checkbox"
                               checked={isOnLoan(draft.stats)}
@@ -1128,14 +1022,14 @@ function ImportPage() {
                           </label>
                         )}
                         {!isNew && diff?.playerName && diff.playerName !== draft.name && (
-                          <div className="mt-1 text-[11px] text-ov-muted">
+                          <div className="mt-1 text-[13px] text-ov-muted">
                             matches {diff.playerName}
                           </div>
                         )}
                       </td>
-                      <td className={`px-3 py-1.5 ${cell("position") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("position") ?? ""}`}>
                         <PositionSelect
-                          className="h-8 w-24 rounded-lg border-ov-control bg-transparent text-sm"
+                          className="h-10 w-24 rounded-xl border-ov-line bg-transparent text-[15px]"
                           value={draft.position ?? null}
                           allowEmpty
                           onChange={(next) => patchDraft(index, { position: next })}
@@ -1143,11 +1037,11 @@ function ImportPage() {
                         {changeBadge("position", index)}
                       </td>
 
-                      <td className={`px-3 py-1.5 ${cell("overall") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("overall") ?? ""}`}>
                         {numberField(index, "overall", draft)}
                         {changeBadge("overall", index)}
                       </td>
-                      <td className={`px-3 py-1.5 ${cell("potential") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("potential") ?? ""}`}>
                         {isYouth && (draft.potential_min != null || draft.potential_max != null) ? (
                           <div className="flex items-center gap-1">
                             {(["potential_min", "potential_max"] as const).map((key, i) => (
@@ -1157,7 +1051,7 @@ function ImportPage() {
                                   type="number"
                                   inputMode="numeric"
                                   aria-label={i === 0 ? "POT min" : "POT max"}
-                                  className="h-8 w-14 rounded-lg border-ov-control bg-transparent px-2 text-right text-sm tabular-nums"
+                                  className="h-10 w-16 rounded-xl border-ov-line bg-transparent px-2 text-right text-base tabular-nums sm:text-[15px]"
                                   value={draft[key] ?? ""}
                                   onChange={(event) =>
                                     patchDraft(index, {
@@ -1173,21 +1067,21 @@ function ImportPage() {
                         )}
                         {changeBadge("potential", index)}
                       </td>
-                      <td className={`px-3 py-1.5 ${cell("age") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("age") ?? ""}`}>
                         {numberField(index, "age", draft)}
                         {changeBadge("age", index)}
                       </td>
-                      <td className={`px-3 py-1.5 ${cell("market_value") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("market_value") ?? ""}`}>
                         {numberField(index, "market_value", draft)}
                         {changeBadge("market_value", index)}
                       </td>
-                      <td className={`px-3 py-1.5 ${cell("wage") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("wage") ?? ""}`}>
                         {numberField(index, "wage", draft)}
                         {changeBadge("wage", index)}
                       </td>
-                      <td className={`px-3 py-1.5 ${cell("contract_until") ?? ""}`}>
+                      <td className={`px-2 py-2 align-top ${cell("contract_until") ?? ""}`}>
                         <Input
-                          className="h-8 w-24 rounded-lg border-ov-control bg-transparent text-sm"
+                          className="h-10 w-24 rounded-xl border-ov-line bg-transparent text-base sm:text-[15px]"
                           value={draft.contract_until ?? ""}
                           onChange={(event) =>
                             patchDraft(index, { contract_until: event.target.value || null })
@@ -1196,18 +1090,18 @@ function ImportPage() {
                         {changeBadge("contract_until", index)}
                       </td>
 
-                      <td className="px-3 py-1.5 text-right">
+                      <td className="px-2 py-2 align-top text-right">
                         <button
                           type="button"
                           aria-label={`Remove ${draft.name}`}
-                          className="rounded-md p-2 text-ov-muted hover:text-ov-warn"
+                          className="inline-flex size-11 items-center justify-center rounded-xl text-ov-muted transition-colors duration-200 hover:text-ov-text"
                           onClick={() =>
                             setDrafts((current) =>
                               current ? current.filter((_, i) => i !== index) : current,
                             )
                           }
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                         </button>
                       </td>
                     </tr>
@@ -1219,49 +1113,113 @@ function ImportPage() {
         </section>
       )}
 
-      {imports.data && imports.data.length > 0 && (
-        <section className={CARD}>
-          <h2 className="border-b border-ov-line p-5 font-tight text-lg font-semibold tracking-[-0.03em]">
-            Previous uploads
+      <div className="mx-auto mt-10 max-w-[800px] space-y-10">
+        <details className="ov-section border-t border-ov-line">
+          <summary>
+            How it works <ChevronDown className="ov-chevron size-4" aria-hidden />
+          </summary>
+          <ul className="space-y-3 pb-6 text-[15px] leading-relaxed text-ov-muted">
+            <li>The Status tab gives OVR and squad role. The Finance tab gives value, wage and contract.</li>
+            <li>
+              Choose up to {MAX_FILES} screenshots or TV photos at a time. The two tabs are merged per player
+              into one list for you to approve.
+            </li>
+            <li>
+              Once the photos are uploaded you can lock your phone. They are read in the background and the
+              result waits here.
+            </li>
+            <li>Add several photos to cover the whole squad.</li>
+            {hasExistingSquad && (
+              <li>
+                You already have {data.players.length} players. New photos update them with new OVR, value,
+                wage and contract. Only completely new names are created, and players not in the photos are
+                left untouched.
+              </li>
+            )}
+          </ul>
+        </details>
+
+        <section aria-labelledby="snapshots-heading">
+          <h2 id="snapshots-heading" className={`${LABEL} mb-2`}>
+            Snapshots · one per season
           </h2>
-          <ul className="divide-y divide-ov-line">
-            {imports.data.map((row) => {
-              const failedRow = photoState(row, Date.now()) === "failed" && row.status !== "discarded";
+          <ul>
+            {seasons.map((season) => {
+              const isCurrent = season.id === activeSeason?.id;
+              const summary = summaries.data?.[season.id];
               return (
-                <li
-                  key={row.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-sm"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate">{importStatusLabel(row, Date.now())}</span>
-                    <span className="block truncate text-xs text-ov-muted">
-                      {new Date(row.created_at).toLocaleString("en-GB")}
-                      {row.file_name ? ` · ${row.file_name}` : ""}
+                <li key={season.id}>
+                  <Link to="/karrierer/$id/trup" params={{ id }} className={SLIM_ROW}>
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        Season {season.label}
+                        {isCurrent && <span className="text-ov-muted"> · Current</span>}
+                      </span>
+                      <span className="mt-1 block truncate text-[13px] text-ov-muted">
+                        {summary
+                          ? `${summary.players} players · latest import ${new Date(summary.importedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                          : "No snapshot yet"}
+                      </span>
                     </span>
-                  </span>
-                  {failedRow && !batchData?.batchId ? (
-                    <button
-                      type="button"
-                      className={`${OUTLINE} min-h-11 shrink-0`}
-                      disabled={retryMutation.isPending}
-                      onClick={() => retryMutation.mutate([row.id])}
-                    >
-                      Try again
-                    </button>
-                  ) : (
-                    <span />
-                  )}
+                    <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
+                  </Link>
                 </li>
               );
             })}
           </ul>
         </section>
-      )}
+
+        <section
+          aria-labelledby="database-heading"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4"
+        >
+          <div className="min-w-0">
+            <h2 id="database-heading" className={LABEL}>
+              FC 26 database
+            </h2>
+            <p className="mt-2 text-[15px]">
+              {matchedCount} of {totalPlayers} players matched
+            </p>
+            <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">
+              Matched players get their starting OVR, potential and portrait.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={`${OUTLINE} shrink-0`}
+            disabled={matchMutation.isPending || totalPlayers === 0}
+            onClick={() => matchMutation.mutate()}
+          >
+            {matchMutation.isPending ? "Matching…" : "Match squad"}
+          </button>
+        </section>
+
+        {newest && (
+          <section aria-labelledby="latest-import-heading">
+            <h2 id="latest-import-heading" className={LABEL}>
+              Latest import
+            </h2>
+            <p className="mt-2 text-[15px]">
+              {dateTime(newest.created_at)} · {latestRows.length} {latestRows.length === 1 ? "photo" : "photos"} ·{" "}
+              {latestStatus}
+            </p>
+            {latestRows.some(canRetryRow) && <ul className="mt-2">{latestRows.filter(canRetryRow).map(importRow)}</ul>}
+            {olderRows.length > 0 && (
+              <details className="ov-section mt-4 border-t border-ov-line">
+                <summary>
+                  Previous uploads ({olderRows.length}) <ChevronDown className="ov-chevron size-4" aria-hidden />
+                </summary>
+                <ul className="pb-2">{olderRows.map(importRow)}</ul>
+              </details>
+            )}
+          </section>
+        )}
+      </div>
 
       {drafts && drafts.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ov-border bg-ov-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] backdrop-blur">
-          <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
-            <span className={`text-sm ${needChoice > 0 || failedCount > 0 ? "text-amber-400" : "text-ov-muted"}`}>
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-ov-line bg-ov-card py-3 pl-[calc(1.5rem+env(safe-area-inset-left))] pr-[calc(1.5rem+env(safe-area-inset-right))] sm:bottom-0 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto grid max-w-[1152px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+            <span className={`min-w-0 text-[13px] leading-snug ${needChoice > 0 || failedCount > 0 ? "text-ov-warn" : "text-ov-muted"}`}>
               {unreadWarning
                 ? `${unreadWarning} — try again to save`
                 : needChoice > 0

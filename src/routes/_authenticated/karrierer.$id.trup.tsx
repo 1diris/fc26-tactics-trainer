@@ -4,7 +4,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUpNarrowWide, ArrowUpRight, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUpNarrowWide, ArrowUpRight, ChevronDown, Search, SlidersHorizontal, Upload } from "lucide-react";
 import { careerDataQuery } from "@/lib/career-queries";
 import {
   averageOf,
@@ -13,6 +13,7 @@ import {
   isContractExpiring,
   seasonStartYear,
   sortedSeasons,
+  squadHeadline,
   type SquadRow,
 } from "@/lib/squad";
 import { POSITION_GROUPS, formatMoney, formatWage } from "@/lib/football";
@@ -328,7 +329,9 @@ function SquadPage() {
     const list = values.filter((v): v is number => typeof v === "number");
     return list.length ? (list.reduce((s, v) => s + v, 0) / list.length).toFixed(1) : "–";
   };
-  const avgOvr = avg(all.map((r) => r.current?.overall));
+  // Same Avg. OVR as Overview: loaned-out players are counted but not averaged.
+  const headline = squadHeadline(all);
+  const avgOvr = headline.avgOvr != null ? headline.avgOvr.toFixed(1) : "–";
   const avgPot = avg(all.map((r) => r.potential));
   const startYear = activeSeason?.label ? seasonStartYear(activeSeason.label) : null;
 
@@ -370,13 +373,36 @@ function SquadPage() {
   const activeFilters =
     (group !== "alle" ? 1 : 0) + (ageMin || ageMax ? 1 : 0) + (ovrMin || ovrMax ? 1 : 0);
 
+  if (all.length === 0) {
+    return (
+      <section className="py-8 text-ov-text">
+        <h2 className="text-xl font-medium">No players yet</h2>
+        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ov-muted">
+          Take photos of the Status and Finance tabs. TV photos work.
+        </p>
+        <Link
+          to="/karrierer/$id/import"
+          params={{ id }}
+          className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg sm:w-auto"
+        >
+          <Upload className="size-4" strokeWidth={1.75} aria-hidden /> Import squad photos
+        </Link>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-10 text-ov-text">
-      <section aria-labelledby="squad-heading">
-        <h2 id="squad-heading" className="text-[13px] text-ov-muted">Squad</h2>
-        <p className="mt-2 text-[15px]">
-          {all.length} players · Avg. OVR {avgOvr} · Avg. POT {avgPot}
-        </p>
+      <section aria-labelledby="squad-heading" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+        <div className="min-w-0">
+          <h2 id="squad-heading" className="text-[13px] text-ov-muted">Squad</h2>
+          <p className="mt-2 text-[15px] leading-relaxed">
+            {headline.label} · Avg. OVR {avgOvr} · Avg. POT {avgPot}
+          </p>
+        </div>
+        <Link to="/karrierer/$id/import" params={{ id }} className={`${quietButton} shrink-0`}>
+          <Upload className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Import
+        </Link>
       </section>
 
       <section aria-label="Squad list" className="space-y-2">

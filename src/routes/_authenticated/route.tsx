@@ -22,15 +22,13 @@ export const Route = createFileRoute("/_authenticated")({
   // A skeleton instead of a blank screen while the session is checked.
   pendingMs: 200,
   pendingComponent: () => (
-    <div className="min-h-screen bg-background p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <div className="h-10 w-48 animate-pulse rounded-md bg-muted" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-24 animate-pulse rounded-xl bg-muted/70" />
-          ))}
-        </div>
-        <div className="h-64 animate-pulse rounded-xl bg-muted/50" />
+    <div className="ov-page p-6">
+      <div className="mx-auto max-w-[848px] space-y-4">
+        <div className="h-8 w-48 animate-pulse rounded-xl bg-ov-card" />
+        <div className="h-16 w-32 animate-pulse rounded-xl bg-ov-card" />
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div key={index} className="h-14 animate-pulse rounded-xl bg-ov-card" />
+        ))}
       </div>
     </div>
   ),

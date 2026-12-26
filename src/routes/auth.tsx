@@ -10,6 +10,9 @@ import { BrandLogo } from "@/components/brand-logo";
 
 export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
+  // "Get started" opens account creation; everything else opens sign-in.
+  validateSearch: (search: Record<string, unknown>): { mode?: "signup" } =>
+    search["mode"] === "signup" ? { mode: "signup" } : {},
   head: () => ({
     meta: [
       { title: "Sign in — Career Chronicles" },
@@ -32,7 +35,9 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const mode: "login" | "signup" = Route.useSearch().mode === "signup" ? "signup" : "login";
+  const setMode = (next: "login" | "signup") =>
+    void navigate({ to: "/auth", search: next === "signup" ? { mode: "signup" } : {}, replace: true });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,70 +89,81 @@ function AuthPage() {
   };
 
   const inputCls =
-    "h-11 rounded-[10px] border-ov-control bg-ov-bg text-ov-text placeholder:text-ov-muted focus-visible:ring-ov-accent";
+    "h-12 rounded-xl border-ov-line bg-ov-card text-base text-ov-text placeholder:text-ov-muted focus-visible:ring-ov-muted";
+  const labelCls = "text-[13px] font-normal text-ov-muted";
 
   return (
-    <div className="landing-dark flex min-h-screen flex-col items-center justify-center bg-ov-bg px-5 py-12 text-ov-text">
-      <div className="w-full max-w-sm rounded-2xl border border-ov-border bg-ov-card p-6 sm:p-8">
-        <div className="flex flex-col items-center text-center">
-          <BrandLogo size={44} className="h-11 w-11 shrink-0" />
-          <h1 className="font-tight mt-4 text-2xl font-bold tracking-[-0.03em]">Career Chronicles</h1>
-          <p className="mt-1 text-sm text-ov-muted">
-            {mode === "login" ? "Sign in to your Career Mode saves" : "Create your account"}
-          </p>
-        </div>
+    <div className="ov-page flex flex-col text-ov-text" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <header className="mx-auto flex h-[60px] w-full max-w-[848px] items-center px-6">
+        <Link to="/" className="flex min-h-11 items-center gap-2.5">
+          <BrandLogo size={28} className="h-7 w-7 shrink-0" />
+          <span className="text-[15px] font-medium">Career Chronicles</span>
+        </Link>
+      </header>
 
-        <form className="mt-7 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+      <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-6 py-10">
+        <h1>{mode === "login" ? "Sign in" : "Create your account"}</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-ov-muted">
+          {mode === "login" ? "Open your Career Mode saves." : "Free to use. Your careers are saved to your account."}
+        </p>
+
+        <form className="mt-8 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-xs font-medium text-ov-muted">Email</Label>
+            <Label htmlFor="email" className={labelCls}>Email</Label>
             <Input id="email" type="email" autoComplete="email" required value={email}
               className={inputCls} onChange={(event) => setEmail(event.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-xs font-medium text-ov-muted">Password</Label>
+            <Label htmlFor="password" className={labelCls}>Password</Label>
             <Input id="password" type="password"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               required minLength={6} value={password} className={inputCls}
               onChange={(event) => setPassword(event.target.value)} />
-            <div className="flex justify-end">
-              <button type="button" className="text-xs text-ov-muted hover:text-ov-text"
-                onClick={() => toast.info("Password reset is coming soon.")}>
-                Forgot password?
-              </button>
-            </div>
+            {mode === "login" && (
+              <div className="flex justify-end">
+                <button type="button" className="min-h-11 text-[13px] text-ov-muted transition-colors duration-200 hover:text-ov-text"
+                  onClick={() => toast.info("Password reset is coming soon.")}>
+                  Forgot password?
+                </button>
+              </div>
+            )}
           </div>
           <Button type="submit" disabled={busy}
-            className="h-11 w-full rounded-[10px] bg-ov-accent font-semibold text-ov-bg hover:bg-ov-accent/90">
-            {mode === "login" ? "Sign in" : "Sign up"}
+            className="h-12 w-full rounded-xl bg-ov-accent text-[15px] font-medium text-ov-bg shadow-none hover:bg-ov-accent/90">
+            {mode === "login" ? "Sign in" : "Create account"}
           </Button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wider text-ov-muted">
+        <div className="my-6 flex items-center gap-3 text-[13px] text-ov-muted">
           <span className="h-px flex-1 bg-ov-line" />
           or
           <span className="h-px flex-1 bg-ov-line" />
         </div>
 
         <Button type="button" variant="outline" disabled={busy} onClick={() => void handleGoogle()}
-          className="h-11 w-full gap-2 rounded-[10px] border-ov-control bg-transparent text-ov-text hover:bg-ov-line hover:text-ov-text">
-          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.6 3.8-5.4 3.8-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z" />
+          className="h-12 w-full gap-2.5 rounded-xl border-[#8E918F] bg-[#131314] px-3 text-[14px] font-medium leading-5 text-[#E3E3E3] shadow-none hover:bg-[#131314] hover:text-[#E3E3E3]">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" className="!size-[18px]" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
           </svg>
           Continue with Google
         </Button>
 
-        <p className="mt-6 text-center text-sm text-ov-muted">
+        <p className="mt-8 text-[15px] text-ov-muted">
           {mode === "login" ? "New to Career Chronicles?" : "Already have an account?"}{" "}
-          <button type="button" className="font-medium text-ov-text hover:underline"
+          <button type="button" className="min-h-11 text-ov-text underline underline-offset-4"
             onClick={() => setMode(mode === "login" ? "signup" : "login")}>
             {mode === "login" ? "Create account" : "Sign in"}
           </button>
         </p>
-      </div>
-      <div className="mt-6 flex gap-4 text-xs text-ov-muted">
-        <Link to="/privacy" className="hover:text-ov-text">Privacy</Link>
-        <Link to="/terms" className="hover:text-ov-text">Terms</Link>
-      </div>
+      </main>
+
+      <footer className="mx-auto flex w-full max-w-[400px] gap-5 px-6 pb-8 text-[13px] text-ov-muted">
+        <Link to="/privacy" className="flex min-h-11 items-center transition-colors duration-200 hover:text-ov-text">Privacy</Link>
+        <Link to="/terms" className="flex min-h-11 items-center transition-colors duration-200 hover:text-ov-text">Terms</Link>
+      </footer>
     </div>
   );
 }

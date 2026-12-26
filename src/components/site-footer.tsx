@@ -4,7 +4,7 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border">
+    <footer className="border-t border-ov-line">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>© {year} Career Chronicles · Not affiliated with EA Sports FC.</p>
         <nav className="flex flex-wrap items-center gap-5">

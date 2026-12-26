@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trophy, ArrowUpRight, Shield, CalendarDays } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { Button } from "@/components/ui/button";
 import { challenges } from "@/lib/challenges/catalogue";
 
 export const Route = createFileRoute("/_authenticated/challenges/")({
@@ -10,5 +9,38 @@ export const Route = createFileRoute("/_authenticated/challenges/")({
   component: ChallengesPage,
 });
 function ChallengesPage() {
-  return <div className="min-h-screen bg-ov-bg text-ov-text font-body"><AppHeader /><main className="mx-auto max-w-[1200px] px-5 py-10"><h1 className="flex items-center gap-3 font-tight text-[32px] font-bold tracking-normal"><Trophy className="text-ov-accent" />Challenges</h1><p className="mt-2 text-sm text-ov-muted">A new club. Five seasons. Your legacy.</p><div className="mt-8 grid gap-6 md:grid-cols-2">{challenges.map((challenge) => <article key={challenge.id} className="overflow-hidden rounded-2xl border border-ov-border bg-ov-card"><div className="flex items-center justify-between border-b border-ov-line px-6 py-5"><span className="text-sm text-ov-muted">{challenge.game}</span><span className="flex items-center gap-2 text-xs text-ov-muted"><Shield className="size-4 text-ov-warn" />{challenge.difficulty}</span></div><div className="p-6"><p className="text-sm text-ov-accent">{challenge.club} · {challenge.league}</p><h2 className="mt-3 font-tight text-3xl font-bold tracking-normal">{challenge.title}</h2><p className="mt-2 text-sm text-ov-muted">{challenge.subtitle}</p><p className="mt-5 text-sm leading-relaxed">{challenge.description}</p><div className="mt-5 flex flex-wrap gap-2">{challenge.tags.map((tag) => <span key={tag} className="rounded-md border border-ov-control px-2 py-1 text-xs text-ov-muted">{tag}</span>)}</div><div className="mt-6 flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-xs text-ov-muted"><CalendarDays className="size-4" />{challenge.seasons} seasons · {challenge.maxPoints} points</span><Button asChild className="bg-ov-accent text-ov-bg shadow-none hover:bg-ov-accent/90"><Link to="/challenges/$challengeId" params={{ challengeId: challenge.id }}>Start challenge<ArrowUpRight /></Link></Button></div></div></article>)}</div></main></div>;
+  return (
+    <div className="ov-page text-ov-text">
+      <AppHeader />
+      <main className="mx-auto max-w-[848px] px-6 pb-16 pt-10">
+        <h1>Challenges</h1>
+        <p className="mt-2 text-[15px] text-ov-muted">A new club. Five seasons. Your legacy.</p>
+        <ul className="mt-10 space-y-4">
+          {challenges.map((challenge) => (
+            <li key={challenge.id}>
+              <article className="rounded-xl bg-ov-card p-6">
+                <p className="text-[13px] text-ov-muted">
+                  {challenge.club} · {challenge.league} · {challenge.game}
+                </p>
+                <h2 className="mt-2 text-xl font-medium">{challenge.title}</h2>
+                <p className="mt-1 text-[15px] text-ov-muted">{challenge.subtitle}</p>
+                <p className="mt-4 text-[15px] leading-relaxed">{challenge.description}</p>
+                <p className="mt-4 text-[13px] leading-relaxed text-ov-muted">
+                  {challenge.seasons} seasons · {challenge.maxPoints} points · {challenge.difficulty}
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">{challenge.tags.join(" · ")}</p>
+                <Link
+                  to="/challenges/$challengeId"
+                  params={{ challengeId: challenge.id }}
+                  className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg transition-opacity duration-200 hover:opacity-90 sm:w-auto"
+                >
+                  Start challenge <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+                </Link>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </div>
+  );
 }

@@ -41,6 +41,15 @@ export const Route = createFileRoute("/_authenticated/karrierer/$id/spiller/$pla
   component: PlayerPage,
 });
 
+// Display names for the position groups.
+const GROUP_LABEL: Record<string, string> = {
+  Målmand: "Goalkeeper",
+  Forsvar: "Defence",
+  Midtbane: "Midfield",
+  Angreb: "Attack",
+  Ukendt: "Unknown",
+};
+
 function PlayerPage() {
   const { id, playerId } = useParams({
     from: "/_authenticated/karrierer/$id/spiller/$playerId",
@@ -65,14 +74,16 @@ function PlayerPage() {
 
   if (!player) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-10 text-center">
-        <p className="font-display text-lg font-semibold">Player not found</p>
-        <Button asChild variant="outline" className="mt-4">
-          <Link to="/karrierer/$id/trup" params={{ id }}>
-            Back to squad
-          </Link>
-        </Button>
-      </div>
+      <section className="py-8 text-ov-text">
+        <h2 className="text-xl font-medium">Player not found</h2>
+        <Link
+          to="/karrierer/$id/trup"
+          params={{ id }}
+          className="mt-6 inline-flex min-h-11 items-center rounded-xl border border-ov-line px-4 text-[15px]"
+        >
+          Back to squad
+        </Link>
+      </section>
     );
   }
 
@@ -155,15 +166,19 @@ function PlayerPage() {
     onError: (error) => toast.error(error.message),
   });
 
+  const fieldLabel = "text-[13px] font-normal text-ov-muted";
+  const fieldInput = "h-11 rounded-xl border-ov-line bg-ov-card text-base sm:text-[15px]";
   const numberInput = (
     field: "overall" | "potential" | "age" | "market_value" | "wage",
     label: string,
   ) => (
     <div className="space-y-2">
-      <Label htmlFor={field}>{label}</Label>
+      <Label htmlFor={field} className={fieldLabel}>{label}</Label>
       <Input
         id={field}
         type="number"
+        inputMode="numeric"
+        className={fieldInput}
         value={form[field] ?? ""}
         onChange={(event) =>
           setForm((prev) => ({
@@ -175,149 +190,95 @@ function PlayerPage() {
     </div>
   );
 
+  const quiet =
+    "inline-flex min-h-11 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card";
+  const label = "text-[13px] text-ov-muted";
+  const position = current?.position ?? player.primary_position ?? null;
+  const stats = [
+    { label: "Potential (FC 26)", value: potential ?? "–" },
+    { label: "Age", value: current?.age ?? "–" },
+    { label: "Value (est.)", value: formatMoney(estimatedValue) },
+    { label: "Wage", value: formatWage(current?.wage) },
+    { label: "Contract", value: current?.contract_until ?? "–" },
+  ];
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link
-            to="/karrierer/$id/trup"
-            params={{ id }}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" /> Squad
-          </Link>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">{player.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {current?.position ?? player.primary_position ?? "Unknown position"}
-            {current?.position || player.primary_position
-              ? ` · ${positionGroup(current?.position ?? player.primary_position)}`
-              : ""}
-            {isOnLoan(current?.stats) ? " · On loan" : ""}
-            {player.nationality ? ` · ${player.nationality}` : ""}
+    <div className="space-y-10 text-ov-text">
+      <Link
+        to="/karrierer/$id/trup"
+        params={{ id }}
+        className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ov-muted transition-colors duration-200 hover:text-ov-text"
+      >
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Squad
+      </Link>
+
+      <section>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-xl font-medium tracking-[-0.02em]">{player.name}</h2>
+            <p className="mt-1 text-[13px] text-ov-muted">
+              {position ?? "Unknown position"}
+              {position ? ` · ${GROUP_LABEL[positionGroup(position)] ?? positionGroup(position)}` : ""}
+              {isOnLoan(current?.stats) ? " · On loan" : ""}
+              {player.nationality ? ` · ${player.nationality}` : ""}
+            </p>
+          </div>
+          <p className="flex shrink-0 items-baseline gap-2">
+            <span className="text-[48px] font-light leading-none tracking-[-0.04em] tabular-nums">{current?.overall ?? "–"}</span>
+            <span className="text-[13px] text-ov-muted">OVR</span>
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setEditing(!editing)}>
-            {editing ? "Close" : "Edit data"}
-          </Button>
-          <Button variant="outline" onClick={() => setSelling(true)}>
-            Sell
-          </Button>
 
-          <Button
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
+        <dl className="mt-8 grid grid-cols-2 gap-x-6 sm:grid-cols-3">
+          {stats.map((stat) => (
+            <div key={stat.label} className="border-b border-ov-line py-4">
+              <dt className={label}>{stat.label}</dt>
+              <dd className="mt-1 text-[15px] tabular-nums">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <button type="button" className={quiet} aria-expanded={editing} onClick={() => setEditing(!editing)}>
+            {editing ? "Close" : "Edit data"}
+          </button>
+          <button type="button" className={quiet} onClick={() => setSelling(true)}>
+            Sell
+          </button>
+          <button
+            type="button"
+            className="inline-flex size-11 items-center justify-center rounded-xl text-ov-muted transition-colors duration-200 hover:text-ov-danger"
             aria-label={`Delete ${player.name}`}
             onClick={() => setConfirmingDelete(true)}
           >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          </button>
         </div>
-      </div>
-
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { label: "Overall", value: current?.overall ?? "–" },
-          { label: "Potential (FC 26)", value: potential ?? "–" },
-          { label: "Age", value: current?.age ?? "–" },
-          { label: "Value (est.)", value: formatMoney(estimatedValue) },
-          { label: "Wage", value: formatWage(current?.wage) },
-          { label: "Contract", value: current?.contract_until ?? "–" },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-border/60 bg-card p-4">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">{stat.label}</p>
-            <p className="mt-2 font-display text-xl font-semibold tabular-nums">{stat.value}</p>
-          </div>
-        ))}
       </section>
-
-      <section className="rounded-xl border border-border/60 bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold">FC 26 data</h2>
-          <Button variant="outline" size="sm" onClick={() => setMatching(true)}>
-            {fc ? "Change match" : "Match player"}
-          </Button>
-        </div>
-        {fc ? (
-          <>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Matched with {fc.long_name ?? fc.short_name}
-              {player.fc_match_source === "manual" ? " (manually selected)" : " (automatic match)"}
-            </p>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border/60 text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-3 py-2 text-left font-medium">Metric</th>
-                    <th className="px-3 py-2 text-right font-medium">FC 26 (original)</th>
-                    <th className="px-3 py-2 text-right font-medium">Your career</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    { label: "OVR", original: fc.overall ?? "–", now: current?.overall ?? "–" },
-                    { label: "POT", original: displayPotential(fc.overall, fc.potential) ?? "–", now: potential ?? "–" },
-                    { label: "Age", original: fc.age ?? "–", now: current?.age ?? "–" },
-                    {
-                      label: "Value",
-                      original: formatMoney(fc.value_eur),
-                      now: formatMoney(estimatedValue),
-                    },
-                    {
-                      label: "Club",
-                      original: fc.club_name ?? "–",
-                      now: data.career.club,
-                    },
-                  ].map((entry) => (
-                    <tr key={entry.label} className="border-b border-border/40 last:border-0">
-                      <td className="px-3 py-2 text-muted-foreground">{entry.label}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{entry.original}</td>
-                      <td className="px-3 py-2 text-right font-medium tabular-nums">{entry.now}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">
-            The player is not linked to the FC 26 database yet. Match him to see the original
-            potential and an estimated career value.
-          </p>
-        )}
-      </section>
-
-      <FcMatchDialog
-        careerId={id}
-        playerId={playerId}
-        playerName={player.name}
-        currentMatch={fc}
-        open={matching}
-        onOpenChange={setMatching}
-      />
 
       {editing && (
-        <section className="rounded-xl border border-border/60 bg-card p-5">
-          <h2 className="font-display text-lg font-semibold">
+        <section aria-labelledby="edit-heading">
+          <h3 id="edit-heading" className={label}>
             Edit data for {activeSeason?.label ?? "season"}
-          </h2>
+          </h3>
           <form
-            className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="mt-4 grid gap-4 sm:grid-cols-2"
             onSubmit={(event) => {
               event.preventDefault();
               updateMutation.mutate();
             }}
           >
             <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
+              <Label htmlFor="name" className={fieldLabel}>Name</Label>
               <Input
                 id="name"
+                className={fieldInput}
                 value={form.name}
                 onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="position">Position</Label>
+              <Label htmlFor="position" className={fieldLabel}>Position</Label>
               <PositionSelect
                 id="position"
                 value={form.position}
@@ -332,17 +293,22 @@ function PlayerPage() {
             {numberInput("market_value", "Market value (€)")}
             {numberInput("wage", "Wage per week (€)")}
             <div className="space-y-2">
-              <Label htmlFor="contract">Contract until</Label>
+              <Label htmlFor="contract" className={fieldLabel}>Contract until</Label>
               <Input
                 id="contract"
+                className={fieldInput}
                 value={form.contract_until}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, contract_until: event.target.value }))
                 }
               />
             </div>
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Button type="submit" disabled={updateMutation.isPending}>
+            <div className="sm:col-span-2">
+              <Button
+                type="submit"
+                disabled={updateMutation.isPending}
+                className="min-h-12 w-full rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg shadow-none hover:bg-ov-accent/90 sm:w-auto"
+              >
                 {updateMutation.isPending ? "Saving…" : "Save changes"}
               </Button>
             </div>
@@ -350,71 +316,96 @@ function PlayerPage() {
         </section>
       )}
 
-      <section className="rounded-xl border border-border/60 bg-card p-5">
-        <h2 className="font-display text-lg font-semibold">Development</h2>
+      <section aria-labelledby="fc-heading">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+          <div className="min-w-0">
+            <h3 id="fc-heading" className={label}>FC 26 data</h3>
+            <p className="mt-2 text-[15px] leading-relaxed">
+              {fc
+                ? `Matched with ${fc.long_name ?? fc.short_name}${player.fc_match_source === "manual" ? " (manually selected)" : " (automatic match)"}`
+                : "Not linked to the FC 26 database yet. Match him to see the original potential and an estimated value."}
+            </p>
+          </div>
+          <button type="button" className={`${quiet} shrink-0`} onClick={() => setMatching(true)}>
+            {fc ? "Change match" : "Match player"}
+          </button>
+        </div>
+        {fc && (
+          <table className="mt-4 w-full text-[15px]">
+            <thead>
+              <tr className="border-b border-ov-line text-[13px] text-ov-muted">
+                <th scope="col" className="py-3 text-left font-normal"><span className="sr-only">Metric</span></th>
+                <th scope="col" className="py-3 pl-4 text-right font-normal">FC 26 start</th>
+                <th scope="col" className="py-3 pl-4 text-right font-normal">Your career</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { label: "OVR", original: fc.overall ?? "–", now: current?.overall ?? "–" },
+                { label: "POT", original: displayPotential(fc.overall, fc.potential) ?? "–", now: potential ?? "–" },
+                { label: "Age", original: fc.age ?? "–", now: current?.age ?? "–" },
+                { label: "Value", original: formatMoney(fc.value_eur), now: formatMoney(estimatedValue) },
+                { label: "Club", original: fc.club_name ?? "–", now: data.career.club },
+              ].map((entry) => (
+                <tr key={entry.label} className="border-b border-ov-line">
+                  <th scope="row" className="py-3 text-left font-normal text-ov-muted">{entry.label}</th>
+                  <td className="py-3 pl-4 text-right tabular-nums text-ov-muted">{entry.original}</td>
+                  <td className="py-3 pl-4 text-right tabular-nums">{entry.now}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <FcMatchDialog
+        careerId={id}
+        playerId={playerId}
+        playerName={player.name}
+        currentMatch={fc}
+        open={matching}
+        onOpenChange={setMatching}
+      />
+
+      <section aria-labelledby="development-heading">
+        <h3 id="development-heading" className={label}>Development</h3>
         {history.length < 1 ? (
-          <p className="mt-3 text-sm text-muted-foreground">No history yet.</p>
+          <p className="mt-2 text-[15px] text-ov-muted">No history yet.</p>
         ) : (
           <>
-            <div className="mt-5 flex items-end gap-3">
-              {history.map((entry) => {
-                const overall = entry.snapshot?.overall ?? null;
-                const range = Math.max(maxOvr - minOvr, 1);
-                const height = overall ? 20 + ((overall - minOvr) / range) * 80 : 4;
-                return (
-                  <div key={entry.season.id} className="flex flex-1 flex-col items-center gap-2">
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {overall ?? "–"}
+            {history.length > 1 && (
+              <div className="mt-6 flex items-end gap-3" aria-hidden>
+                {history.map((entry) => {
+                  const overall = entry.snapshot?.overall ?? null;
+                  const range = Math.max(maxOvr - minOvr, 1);
+                  const height = overall ? 20 + ((overall - minOvr) / range) * 80 : 4;
+                  return (
+                    <div key={entry.season.id} className="flex flex-1 flex-col items-center gap-2">
+                      <span className="text-[13px] tabular-nums text-ov-muted">{overall ?? "–"}</span>
+                      <div className="w-full rounded-t-xl bg-ov-line" style={{ height: `${height}px` }} />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <ul className="mt-2">
+              {history.map((entry) => (
+                <li key={entry.season.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-ov-line py-4">
+                  <span className="min-w-0">
+                    <span className="block text-[15px]">{entry.season.label}</span>
+                    <span className="mt-1 block text-[13px] leading-relaxed text-ov-muted">
+                      POT {displayPotential(entry.snapshot?.overall, entry.snapshot?.potential) ?? "–"} · {entry.snapshot?.age ?? "–"} yrs ·{" "}
+                      {formatMoney(entry.snapshot?.market_value)} · {formatWage(entry.snapshot?.wage)} · contract{" "}
+                      {entry.snapshot?.contract_until ?? "–"}
                     </span>
-                    <div
-                      className="w-full rounded-t-md bg-primary/70"
-                      style={{ height: `${height}px` }}
-                    />
-                    <span className="text-xs text-muted-foreground">{entry.season.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-6 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border/60 text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-3 py-2 text-left font-medium">Season</th>
-                    <th className="px-3 py-2 text-right font-medium">OVR</th>
-                    <th className="px-3 py-2 text-right font-medium">POT</th>
-                    <th className="px-3 py-2 text-right font-medium">Age</th>
-                    <th className="px-3 py-2 text-right font-medium">Value</th>
-                    <th className="px-3 py-2 text-right font-medium">Wage</th>
-                    <th className="px-3 py-2 text-right font-medium">Contract</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((entry) => (
-                    <tr key={entry.season.id} className="border-b border-border/40 last:border-0">
-                      <td className="px-3 py-2">{entry.season.label}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {entry.snapshot?.overall ?? "–"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {displayPotential(entry.snapshot?.overall, entry.snapshot?.potential) ?? "–"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {entry.snapshot?.age ?? "–"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {formatMoney(entry.snapshot?.market_value)}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {formatWage(entry.snapshot?.wage)}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {entry.snapshot?.contract_until ?? "–"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </span>
+                  <span className="flex shrink-0 items-baseline gap-2">
+                    <span className="text-xl tabular-nums">{entry.snapshot?.overall ?? "–"}</span>
+                    <span className="text-[13px] text-ov-muted">OVR</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </section>

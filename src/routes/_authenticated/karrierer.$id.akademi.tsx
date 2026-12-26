@@ -5,7 +5,7 @@ import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowUpFromLine, ImagePlus, Plus, Trash2, User } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, ImagePlus, Plus, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,22 +83,6 @@ function potOf(row: YouthRow): number | null {
   return displayPotential(row.overall, row.potential_max ?? row.potential_min);
 }
 
-function Growth({ value }: { value: number }) {
-  const pct = Math.max(0, Math.min(100, value * 10));
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-1 w-20 overflow-hidden rounded-full bg-[#1f1f1f]">
-        <div className="h-full rounded-full bg-ov-accent" style={{ width: `${pct}%` }} />
-      </div>
-      <span
-        className={`font-tight text-[13px] font-semibold tabular-nums ${value > 0 ? "text-ov-accent" : "text-ov-muted"}`}
-      >
-        {value > 0 ? `+${value}` : "0"}
-      </span>
-    </div>
-  );
-}
-
 function AcademyPage() {
   const { id } = useParams({ from: "/_authenticated/karrierer/$id" });
   const queryClient = useQueryClient();
@@ -169,166 +153,105 @@ function AcademyPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const kpis: { label: string; value: string | number; green?: boolean }[] = [
-    { label: "Young players", value: allRows.length },
-    { label: "Avg. POT", value: avgPot },
-    { label: "Highest POT", value: maxPot ?? "–", green: maxPot != null },
-    {
-      label: "Promote · Keep · Loan · Release",
-      value: `${count("promote")} · ${count("keep")} · ${count("loan")} · ${releaseCount}`,
-    },
-  ];
+  const quiet =
+    "inline-flex min-h-11 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card";
+  const slimRow =
+    "overview-row flex min-h-14 w-full items-center justify-between gap-4 border-b border-ov-line py-3 text-left text-[15px]";
+  const potText = (row: YouthRow) =>
+    row.potential_min != null && row.potential_max != null && row.potential_min !== row.potential_max
+      ? `${displayPotential(row.overall, row.potential_min)}–${displayPotential(row.overall, row.potential_max)}`
+      : (potOf(row) ?? "–");
+  const empty = !youth.isLoading && allRows.length === 0;
 
   return (
-    <div className="space-y-6 pb-24 text-ov-text">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">
-            Academy
-          </h1>
-          <p className="mt-1 text-sm text-ov-muted">
-            Talents you have added
+    <div className="space-y-10 text-ov-text">
+      {empty ? (
+        <section className="py-8">
+          <h2 className="text-xl font-medium">No talents yet</h2>
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ov-muted">
+            Add your academy talents to see who to promote, keep, loan or release.
           </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setAddOpen(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-ov-control px-4 text-sm font-medium hover:bg-ov-line"
-        >
-          <Plus className="h-4 w-4" /> Add talent
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-ov-border bg-ov-card sm:grid-cols-4">
-        {kpis.map((k, i) => (
-          <div
-            key={k.label}
-            className={`p-5 ${i % 2 === 1 ? "border-l border-ov-line" : ""} ${i >= 2 ? "border-t border-ov-line sm:border-t-0" : ""} ${i === 2 ? "sm:border-l" : ""}`}
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg sm:w-auto"
           >
-            <div className="text-xs text-ov-muted">{k.label}</div>
-            <div
-              className={`mt-1 font-tight text-2xl font-semibold tracking-[-0.03em] tabular-nums ${k.green ? "text-ov-accent" : ""}`}
-            >
-              {k.value}
+            <Plus className="size-4" strokeWidth={1.75} aria-hidden /> Add talent
+          </button>
+        </section>
+      ) : (
+        <>
+          <section aria-labelledby="academy-heading" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+            <div className="min-w-0">
+              <h2 id="academy-heading" className="text-[13px] text-ov-muted">Academy</h2>
+              <p className="mt-2 text-[15px] leading-relaxed">
+                {allRows.length} {allRows.length === 1 ? "talent" : "talents"} · Avg. POT {avgPot} · Highest POT {maxPot ?? "–"}
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">
+                Promote {count("promote")} · Keep {count("keep")} · Loan {count("loan")} · Release {releaseCount}
+              </p>
             </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-2xl border border-ov-border bg-ov-card">
-        <div className="flex items-center justify-between gap-3 border-b border-ov-line px-5 py-4">
-          <div className="flex items-center gap-3">
-            <h2 className="font-tight text-lg font-semibold tracking-[-0.03em]">Prospects</h2>
-            <button
-              type="button"
-              onClick={() => setOnlyRelease((v) => !v)}
-              aria-pressed={onlyRelease}
-              className={`inline-flex h-8 items-center rounded-full border px-3 text-xs ${onlyRelease ? "border-ov-danger bg-ov-danger/15 text-ov-danger" : "border-ov-control text-ov-muted hover:bg-ov-line"}`}
-            >
-              Get rid of ({releaseCount})
+            <button type="button" onClick={() => setAddOpen(true)} className={`${quiet} shrink-0`}>
+              <Plus className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Add talent
             </button>
-          </div>
-          <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-            <SelectTrigger className="h-9 w-36 rounded-[10px] border-ov-control bg-transparent text-sm">
-              <span className="text-ov-muted">Sort:</span>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORT_KEYS.map((k) => (
-                <SelectItem key={k} value={k}>
-                  {SORT_TEXT[k]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {!youth.isLoading && rows.length === 0 ? (
-          <div className="px-5 py-10 text-center">
-            <p className="text-sm text-ov-muted">
-              {onlyRelease && allRows.length > 0
-                ? "No talents to get rid of right now."
-                : "No talents yet. Add your first academy talent."}
-            </p>
-            {allRows.length === 0 && (
-              <button
-                type="button"
-                onClick={() => setAddOpen(true)}
-                className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-ov-accent px-4 text-sm font-semibold text-black hover:opacity-90"
-              >
-                <Plus className="h-4 w-4" /> Add talent
+          </section>
+
+          <section aria-label="Talents" className="space-y-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <p className="text-[13px] text-ov-muted">Talents you have added</p>
+              <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+                <SelectTrigger aria-label="Sort talents" className="h-11 w-36 rounded-xl border-ov-line bg-ov-card text-[15px]">
+                  <span className="text-ov-muted">Sort</span>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_KEYS.map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {SORT_TEXT[k]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {(releaseCount > 0 || onlyRelease) && (
+              <button type="button" onClick={() => setOnlyRelease((v) => !v)} aria-pressed={onlyRelease} className={slimRow}>
+                <span className="min-w-0">{onlyRelease ? "Show all talents" : `Get rid of (${releaseCount})`}</span>
+                <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
               </button>
             )}
-          </div>
-        ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wider text-ov-muted">
-                <th className="px-5 py-3 font-medium">Player</th>
-                <th className="px-3 py-3 font-medium">Age</th>
-                <th className="px-3 py-3 font-medium">OVR</th>
-                <th className="px-3 py-3 font-medium">POT</th>
-                <th className="px-3 py-3 font-medium">Growth</th>
-                <th className="px-5 py-3 font-medium">Advice</th>
-              </tr>
-            </thead>
-            <tbody>
-              {youth.isLoading && (
-                <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-ov-muted">
-                    Loading talents…
-                  </td>
-                </tr>
-              )}
+
+            {youth.isLoading && <p className="py-10 text-[15px] text-ov-muted">Loading talents…</p>}
+            {!youth.isLoading && rows.length === 0 && (
+              <p className="py-10 text-[15px] text-ov-muted">No talents to get rid of right now.</p>
+            )}
+            <ul>
               {rows.map((row) => {
-                const pot = potOf(row);
+                const advice = youthAdvice(row);
                 return (
-                  <tr
-                    key={row.id}
-                    onClick={() => setSelectedId(row.id)}
-                    className="cursor-pointer border-t border-[#141414] hover:bg-ov-line"
-                  >
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{row.name}</span>
-                        <span className="rounded-md border border-ov-control px-1.5 py-px text-[11px] text-ov-muted">
-                          {row.position ?? "–"}
+                  <li key={row.id}>
+                    <button type="button" onClick={() => setSelectedId(row.id)} className={`${slimRow} min-h-[88px]`}>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{row.name}</span>
+                        <span className="mt-1 block text-[13px] text-ov-muted">
+                          {row.position ?? "Position not set"} · {row.age ?? "–"} yrs · POT {potText(row)}
                         </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 tabular-nums text-ov-muted">{row.age ?? "–"}</td>
-                    <td className="px-3 py-3 font-tight text-[17px] font-semibold tabular-nums">
-                      {row.overall ?? "–"}
-                    </td>
-                    <td
-                      className={`px-3 py-3 font-tight text-[15px] font-semibold tabular-nums ${pot != null && pot >= 80 ? "text-ov-accent" : "text-ov-muted"}`}
-                    >
-                      {row.potential_min != null &&
-                      row.potential_max != null &&
-                      row.potential_min !== row.potential_max
-                        ? `${displayPotential(row.overall, row.potential_min)}–${displayPotential(row.overall, row.potential_max)}`
-                        : (pot ?? "–")}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Growth value={0} />
-                    </td>
-                    <td className="px-5 py-3">
-                      <YouthAdvicePill action={youthAdvice(row).action} />
-                      <div className="mt-1 text-[11px] text-ov-muted">{youthAdvice(row).reason}</div>
-                    </td>
-                  </tr>
+                        <span className="mt-1 block text-[13px] leading-snug text-ov-muted">
+                          <YouthAdvicePill action={advice.action} /> · {advice.reason}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-baseline gap-2">
+                        <span className="text-xl tabular-nums">{row.overall ?? "–"}</span>
+                        <span className="text-[13px] text-ov-muted">OVR</span>
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-        )}
-      </div>
-
-      <p className="text-xs text-ov-muted">
-        Growth compares OVR with your previous upload. Upload a new screenshot each season to keep
-        it current.
-      </p>
+            </ul>
+          </section>
+        </>
+      )}
 
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelectedId(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -338,21 +261,22 @@ function AcademyPage() {
               {selected?.position} · {selected?.age} yrs · OVR {selected?.overall ?? "–"}
             </DialogDescription>
             {selected && (
-              <div className="flex items-center gap-2 pt-1">
-                <YouthAdvicePill action={youthAdvice(selected).action} />
-                <span className="text-xs text-ov-muted">{youthAdvice(selected).reason}</span>
-              </div>
+              <p className="pt-1 text-[13px] leading-snug text-ov-muted">
+                <YouthAdvicePill action={youthAdvice(selected).action} /> · {youthAdvice(selected).reason}
+              </p>
             )}
           </DialogHeader>
           <div className="grid gap-2">
             <Button
+              className="min-h-11"
               disabled={!activeSeasonId || promote.isPending}
               onClick={() => selected && promote.mutate(selected.id)}
             >
               <ArrowUpFromLine className="mr-2 h-4 w-4" /> Promote to first team
             </Button>
             <Button
-              variant="destructive"
+              variant="outline"
+              className="min-h-11 text-ov-danger"
               disabled={release.isPending}
               onClick={() => selected && release.mutate(selected.id)}
             >
