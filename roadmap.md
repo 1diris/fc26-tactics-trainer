@@ -94,3 +94,9 @@
 - [x] Needs follow the saved formation (filled slot = saved player, empty slot = best available registered player); goal text aligned with checkbox and points.
 - [x] Owner approved step 2, badge definitions and weaker-slot rating.
 - [x] Spend 2 tokens to automatically remove exactly one penalty; confirm cost, benefit and irreversibility; explicit Reset deletion warning; 241 tests passed and temporary-account browser checks at iPhone/desktop widths; test data removed.
+
+## Club identity
+- [x] Prepare the complete identity proposal: 96 FC 26 top-five league clubs, 3 additional existing clubs and 2 unresolved career labels; no career changes.
+- [ ] Owner approval of the club identity list.
+- [ ] After approval: automatic badges and short names, original shared icons, My careers Edit/Delete menu and private image overrides with cleanup.
+- [ ] After approval: temporary-career tests at iPhone width for long names, uncertain symbols, oversized/private images, reset and deletion; do not publish.
