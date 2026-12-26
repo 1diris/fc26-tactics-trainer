@@ -18,10 +18,10 @@ export async function accessibleChallenge(client: SupabaseClient<Database>, id: 
 }
 
 export async function careerSnapshots(client: SupabaseClient<Database>, careerId: string) {
-  type Row = Pick<Database["public"]["Tables"]["player_snapshots"]["Row"], "player_id" | "season_id" | "overall" | "position" | "wage" | "stats">;
+  type Row = Pick<Database["public"]["Tables"]["player_snapshots"]["Row"], "player_id" | "season_id" | "overall" | "position" | "wage" | "stats" | "age">;
   const rows: Row[] = [];
   for (;;) {
-    const { data, error } = await client.from("player_snapshots").select("player_id, season_id, overall, position, wage, stats").eq("career_id", careerId).order("id").range(rows.length, rows.length + 499);
+    const { data, error } = await client.from("player_snapshots").select("player_id, season_id, overall, position, wage, stats, age").eq("career_id", careerId).order("id").range(rows.length, rows.length + 499);
     if (error) throw new Error("Could not read the linked season squad.");
     if (!data?.length) break;
     rows.push(...data);

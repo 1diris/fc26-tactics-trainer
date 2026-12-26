@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { careerDataQuery, leaguesQuery, marketSearchQuery, targetsQuery } from "@/lib/career-queries";
+import { careerDataQuery, savedLineupQuery, leaguesQuery, marketSearchQuery, targetsQuery } from "@/lib/career-queries";
 import { SignPlayerDialog } from "@/components/sign-player-dialog";
 import { PlayerAvatar } from "@/components/player-avatar";
 import {
@@ -31,6 +31,8 @@ import { buildSquad, sortedSeasons } from "@/lib/squad";
 import {
   PRIORITY_META,
   analyseSquadNeeds,
+  countedPosition,
+  savedPositions,
   clubLevel,
   needCoverText,
   NO_URGENT_NEEDS,
@@ -215,22 +217,25 @@ function MarketPage() {
     [squadIdentities],
   );
 
+  const savedLineup = useQuery(savedLineupQuery(id, activeSeasonId));
+  const saved = useMemo(() => savedPositions(savedLineup.data), [savedLineup.data]);
+
   /** Best overall currently in the squad per position (RM counts as RW, LM as LW). */
   const bestByPosition = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of availableRows(squad)) {
-      const pos = needPosition(row.position);
+      const pos = countedPosition(row, saved);
       const ovr = row.current?.overall;
       if (!pos || ovr == null) continue;
       if (!map.has(pos) || (map.get(pos) ?? 0) < ovr) map.set(pos, ovr);
     }
     return map;
-  }, [squad]);
+  }, [squad, saved]);
 
   const activeSeasonLabel = seasons.find((season) => season.id === activeSeasonId)?.label ?? null;
   const needs = useMemo(
-    () => analyseSquadNeeds(squad, activeSeasonLabel ? seasonStartYear(activeSeasonLabel) : null),
-    [squad, activeSeasonLabel],
+    () => analyseSquadNeeds(squad, activeSeasonLabel ? seasonStartYear(activeSeasonLabel) : null, saved),
+    [squad, activeSeasonLabel, saved],
   );
   // Same players as the needs ranking: loaned-out players are left out.
   const level = useMemo(() => clubLevel(availableRows(squad)), [squad]);

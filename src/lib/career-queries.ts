@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { listCareers, getCareerData, getPlayerHistory, listSeasonSummaries } from "./career.functions";
 import { getImportBatch, listImports } from "./import.functions";
 import { listYouthPlayers } from "./youth.functions";
+import { getTactic } from "./tactics.functions";
 import {
   searchMarketPlayers,
   listLeagues,
@@ -27,6 +28,13 @@ export const careerDataQuery = (careerId: string) =>
     queryFn: () => getCareerData({ data: { careerId } }),
     staleTime: FRESH,
     gcTime: KEEP,
+  });
+
+/** The saved lineup ("Standard") for a season; shares its cache with Tactics. */
+export const savedLineupQuery = (careerId: string, seasonId: string | null) =>
+  queryOptions({
+    queryKey: ["tactic", careerId, seasonId, "Standard"],
+    queryFn: () => getTactic({ data: { careerId, seasonId, name: "Standard" } }),
   });
 
 export const playerHistoryQuery = (careerId: string, playerId: string) =>

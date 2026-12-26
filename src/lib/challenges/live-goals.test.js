@@ -76,3 +76,41 @@ test("the replacement named-player target is 82 OVR and requires confirmation", 
   expect(liveCareerGoal(verify, [player({ overall: 81 })]).reached).toBe(false);
   expect(liveCareerGoal(verify, [player({ overall: 82 })]).reached).toBe(true);
 });
+import { seasonPhases, currentPhase, nextUp } from "./phases";
+const g = (id, phase, points = 1) => ({ id, text: id, points, category: phase, phase, verify: { method: "manual" } });
+const phasedSeason = [g("a1", "Autumn"), g("a2", "Autumn"), g("j1", "January"), g("s1", "Spring"), g("f1", "Finish")];
+const phased = { seasonGoals: [{ season: 1, label: "26/27", theme: "", goals: phasedSeason }, { season: 2, label: "27/28", theme: "", goals: [g("b1", "Autumn"), g("b2", "January")] }] };
+const tick = (...ids) => Object.fromEntries(ids.map((id) => [id, { completed: true, source: "manual" }]));
+test("goals group into Autumn, January, Spring and Finish in order", () => {
+  expect(seasonPhases(phasedSeason).map((p) => [p.phase, p.goals.length])).toEqual([["Autumn", 2], ["January", 1], ["Spring", 1], ["Finish", 1]]);
+});
+test("the open phase starts at Autumn, moves on when a phase is done, and follows a tick in a later phase", () => {
+  expect(currentPhase(phasedSeason, {})).toBe("Autumn");
+  expect(currentPhase(phasedSeason, tick("a1"))).toBe("Autumn");
+  expect(currentPhase(phasedSeason, tick("a1", "a2"))).toBe("January");
+  expect(currentPhase(phasedSeason, tick("s1"))).toBe("Finish");
+  expect(currentPhase(phasedSeason, tick("f1"))).toBe("Finish");
+});
+test("Next up shows the 3 nearest open goals from the current phase onward", () => {
+  expect(nextUp(phased, {}, 1).map((u) => u.goal.id)).toEqual(["a1", "a2", "j1"]);
+  expect(nextUp(phased, tick("a1"), 1).map((u) => u.goal.id)).toEqual(["a2", "j1", "s1"]);
+  // A missed Autumn goal is not "next" once January has started.
+  expect(nextUp(phased, tick("j1"), 1).map((u) => u.goal.id)).toEqual(["s1", "f1", "b1"]);
+  expect(nextUp(phased, {}, 2).map((u) => [u.goal.id, u.season, u.phase])).toEqual([["b1", 2, "Autumn"], ["b2", 2, "January"]]);
+});
+test("average squad age below 25 leaves out loaned-out players and needs every age", () => {
+  const age = { method: "career", metric: "average_squad_age", operator: "<", value: 25 };
+  expect(liveCareerGoal(age, [player({ age: 24 }), player({ age: 25 }), player({ age: 40, stats: { on_loan: true } })])).toEqual({ label: "Average age: 24.5 / 25", value: 24.5, reached: true });
+  expect(liveCareerGoal(age, [player({ age: 25 }), player({ age: 25 })]).reached).toBe(false);
+  expect(liveCareerGoal(age, [player({ age: 24 }), player({ age: null })]).value).toBeNull();
+});
+test("loaned-out players count in total weekly wages", () => {
+  expect(liveCareerGoal(wages, [player({ wage: 2000000 }), player({ wage: 1500000, stats: { on_loan: true } })]).reached).toBe(false);
+});
+test("a private definition keeps goal phases, help text and the rules note", () => {
+  const base = { id: "x", title: "x", subtitle: "", game: "", club: "", league: "", seasons: 1, difficulty: "", tags: [], description: "", startingPoint: { ovr: 80, formation: "4-3-3" }, screens: {}, metrics: {}, rules: [], penalties: [], ranks: [{ min: 0, max: null, title: "r" }], maxPoints: 1, rulesNote: "note",
+    seasonGoals: [{ season: 1, label: "26/27", theme: "", goals: [{ ...g("a", "Autumn"), help: "hint" }] }] };
+  const parsed = parsePrivateChallenge(base);
+  expect(parsed.rulesNote).toBe("note");
+  expect(parsed.seasonGoals[0].goals[0]).toMatchObject({ phase: "Autumn", help: "hint" });
+});

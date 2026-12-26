@@ -1,4 +1,5 @@
 import { normalizePosition } from "./football";
+import { findFormation } from "./formations";
 import { availableRows, isContractExpiring, type SquadRow } from "./squad";
 
 /** Positions we analyse depth for, with the number of bodies a squad wants. */
@@ -50,6 +51,35 @@ export function needSearchPositions(position: string): string[] {
     .filter(([, target]) => target === key)
     .map(([source]) => source);
   return [key, ...twins];
+}
+
+/** Player id → the position he holds in the saved lineup. */
+export type SavedPositions = ReadonlyMap<string, string>;
+
+/**
+ * Reads where each player is saved in a lineup. Slots that are not part of the
+ * saved formation are ignored, and a player saved twice counts at the first slot.
+ */
+export function savedPositions(tactic: { formation: string; lineup: unknown } | null | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!tactic || typeof tactic.lineup !== "object" || tactic.lineup === null) return map;
+  const lineup = tactic.lineup as Record<string, unknown>;
+  for (const slot of findFormation(tactic.formation).slots) {
+    const playerId = lineup[slot.id];
+    if (typeof playerId === "string" && !map.has(playerId)) map.set(playerId, slot.position);
+  }
+  return map;
+}
+
+/**
+ * The one position a player counts at: where he is saved in the lineup,
+ * otherwise his registered position. Never both.
+ */
+export function countedPosition(
+  row: { player: { id: string }; position: string | null },
+  saved?: SavedPositions,
+): string | null {
+  return needPosition(saved?.get(row.player.id) ?? row.position);
 }
 
 export type NeedPriority = "high" | "medium" | "low";
@@ -138,20 +168,21 @@ export function compareNeeds(a: PositionNeed, b: PositionNeed): number {
 /**
  * Analyses the current squad and returns every analysed position ordered by
  * how badly it needs reinforcement. `startYear` is the year the active season
- * starts in; without it no contract counts as expiring.
+ * starts in; without it no contract counts as expiring. With `saved`, a player
+ * counts at his saved lineup position instead of his registered one.
  */
-export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null = null): PositionNeed[] {
+export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null = null, saved?: SavedPositions): PositionNeed[] {
   // Loaned-out players give no cover this season.
   const rows = availableRows(allRows);
-  const withData = rows.filter((row) => row.current !== null || row.position !== null);
+  const withData = rows.filter((row) => row.current !== null || row.position !== null || saved?.has(row.player.id));
   const level = clubLevel(rows) ?? 70;
   const avgAge = squadAge(rows);
 
   const needs = ANALYSED_POSITIONS.map(({ position, required }) => {
-    const natural = withData.filter((row) => needPosition(row.position) === position);
+    const natural = withData.filter((row) => countedPosition(row, saved) === position);
     const sources = COVER_SOURCES[position] ?? [];
     const capable = withData.filter((row) => {
-      const pos = needPosition(row.position);
+      const pos = countedPosition(row, saved);
       return pos != null && pos !== position && sources.includes(pos);
     });
 
@@ -224,13 +255,13 @@ export function analyseSquadNeeds(allRows: SquadRow[], startYear: number | null 
 }
 
 /** Positions worth acting on, most pressing first. */
-export function urgentNeeds(rows: SquadRow[], startYear: number | null = null): PositionNeed[] {
-  return analyseSquadNeeds(rows, startYear).filter((need) => need.urgent);
+export function urgentNeeds(rows: SquadRow[], startYear: number | null = null, saved?: SavedPositions): PositionNeed[] {
+  return analyseSquadNeeds(rows, startYear, saved).filter((need) => need.urgent);
 }
 
 /** The same squad-wide recommendation on Overview, Tactics and Transfers. */
-export function biggestSquadNeed(rows: SquadRow[], startYear: number | null = null): PositionNeed | null {
-  return urgentNeeds(rows, startYear)[0] ?? null;
+export function biggestSquadNeed(rows: SquadRow[], startYear: number | null = null, saved?: SavedPositions): PositionNeed | null {
+  return urgentNeeds(rows, startYear, saved)[0] ?? null;
 }
 
 /** Truthful depth/quality text, without translating quality into a headcount. */

@@ -88,4 +88,6 @@
 
 ## Latest CLASS OF 26 brief
 - [x] Verify the supplied four seasons total 100 points (25 each) and confirm there is one existing private challenge.
-- [ ] Replace that same challenge and implement event cards; waiting for the brief's missing text from card 6 onward, including any token, rank and penalty rules. Preserve the career link, squad, saved lineup, style and Betis challenge.
+- [x] Step 1: replaced the same private challenge (49 goals, 4 × 25 = 100 p), phases, "Next up", house rules, penalties, ranks; average-age live goal.
+- [x] App fixes: squad needs follow the saved lineup position (each player once); new Challenges tagline.
+- [ ] Step 2 (after the owner approves step 1): event cards, tokens, player stories, secret badges, season summary and celebrations.

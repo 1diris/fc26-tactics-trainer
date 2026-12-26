@@ -7,10 +7,10 @@ const schema = z.object({
   startingPoint: z.object({ ovr: z.number(), transferBudget: z.string().optional(), formation: z.string(), europe: z.string().optional(), starts: z.string().optional() }),
   screens: z.record(z.object({ label: z.string(), hint: z.string() })), metrics: z.record(z.object({ screen: z.string(), type: z.string(), extract: z.string() })),
   rules: z.array(z.object({ id: z.string(), title: z.string(), description: z.string(), type: z.string(), verify })),
-  seasonGoals: z.array(z.object({ season: z.number(), label: z.string(), theme: z.string(), goals: z.array(z.object({ id: z.string(), text: z.string(), points: z.number(), category: z.string(), verify })) })),
+  seasonGoals: z.array(z.object({ season: z.number(), label: z.string(), theme: z.string(), goals: z.array(z.object({ id: z.string(), text: z.string(), points: z.number(), category: z.string(), verify, phase: z.string().optional(), help: z.string().optional() })) })),
   penalties: z.array(z.object({ id: z.string(), trigger: z.string(), consequence: z.string(), points: z.number() })),
   ranks: z.array(z.object({ min: z.number(), max: z.number().nullable(), title: z.string() })), maxPoints: z.number(),
-  wildcard: z.object({ id: z.string(), description: z.string() }).optional(), badges: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
+  wildcard: z.object({ id: z.string(), description: z.string() }).optional(), badges: z.array(z.object({ id: z.string(), title: z.string() })).optional(), rulesNote: z.string().optional(),
 });
 export function parsePrivateChallenge(value: unknown): Challenge {
   const parsed = schema.parse(value);

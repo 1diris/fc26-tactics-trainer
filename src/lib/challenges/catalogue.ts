@@ -1,7 +1,7 @@
 import betis from "./betis-manquepierda.json";
 
 export type Verify = { method: string; metric?: string; operator?: string; value?: number | string | string[]; playerName?: string };
-export type Goal = { id: string; text: string; points: number; category: string; verify: Verify };
+export type Goal = { id: string; text: string; points: number; category: string; verify: Verify; phase?: string; help?: string };
 export type Rule = { id: string; title: string; description: string; type: string; verify: Verify };
 export type Challenge = {
   id: string; title: string; subtitle: string; game: string; club: string; league: string;
@@ -12,7 +12,7 @@ export type Challenge = {
   rules: Rule[]; seasonGoals: { season: number; label: string; theme: string; goals: Goal[] }[];
   penalties: { id: string; trigger: string; consequence: string; points: number }[];
   ranks: { min: number; max: number | null; title: string }[]; maxPoints: number;
-  private?: boolean; wildcard?: { id: string; description: string }; badges?: { id: string; title: string }[];
+  private?: boolean; wildcard?: { id: string; description: string }; badges?: { id: string; title: string }[]; rulesNote?: string;
 };
 export const challenges: Challenge[] = [betis];
 export function getChallenge(id: string) {

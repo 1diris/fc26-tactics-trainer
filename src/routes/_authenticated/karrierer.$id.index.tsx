@@ -1,11 +1,11 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { ArrowRight, Upload } from "lucide-react";
 import { CareerChallengeCard } from "@/components/career-challenge-card";
-import { careerDataQuery } from "@/lib/career-queries";
+import { careerDataQuery, savedLineupQuery } from "@/lib/career-queries";
 import { averageOf, buildSquad, sortedSeasons, isContractExpiring, seasonStartYear, squadHeadline } from "@/lib/squad";
-import { analyseSquadNeeds, NO_URGENT_NEEDS } from "@/lib/squad-needs";
+import { analyseSquadNeeds, NO_URGENT_NEEDS, savedPositions } from "@/lib/squad-needs";
 import { formatMoney } from "@/lib/football";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/")({
@@ -35,7 +35,9 @@ function CareerOverview() {
   );
   const rows = allRows.filter((row) => row.current !== null);
   const startYear = activeSeason ? seasonStartYear(activeSeason.label) : null;
-  const needs = useMemo(() => analyseSquadNeeds(allRows, startYear), [allRows, startYear]);
+  const savedLineup = useQuery(savedLineupQuery(id, activeSeasonId));
+  const saved = useMemo(() => savedPositions(savedLineup.data), [savedLineup.data]);
+  const needs = useMemo(() => analyseSquadNeeds(allRows, startYear, saved), [allRows, startYear, saved]);
 
   if (rows.length === 0) {
     return (

@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { PitchView, type PitchNode } from "@/components/tactics/pitch-view";
-import { careerDataQuery } from "@/lib/career-queries";
+import { careerDataQuery, savedLineupQuery } from "@/lib/career-queries";
 import { deleteTactic, getTactic, listTactics, saveTactic } from "@/lib/tactics.functions";
 import { buildSquad, seasonStartYear, sortedSeasons, type SquadRow } from "@/lib/squad";
 import {
@@ -48,7 +48,7 @@ import {
 } from "@/lib/roles";
 import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
 import { emptyPositions, lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
-import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS } from "@/lib/squad-needs";
+import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS, savedPositions } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 import { TacticLoadGuard } from "@/lib/tactic-load-guard";
 
@@ -84,6 +84,9 @@ function TacticsPage() {
     queryKey: ["tactic", id, seasonId, tacticName],
     queryFn: () => fetchTactic({ data: { careerId: id, seasonId, name: tacticName } }),
   });
+
+  // Squad needs follow the saved lineup, not unsaved edits, as on Overview and Transfers.
+  const savedLineup = useQuery(savedLineupQuery(id, seasonId));
 
   const loadGuard = useRef(new TacticLoadGuard());
   const loadKey = JSON.stringify([id, seasonId, tacticName]);
@@ -461,7 +464,7 @@ function TacticsPage() {
     null;
   const recLine = recTarget ? lineName(recTarget.slot.position) : null;
   const seasonLabel = seasons.find((season) => season.id === seasonId)?.label ?? null;
-  const squadNeed = biggestSquadNeed(rows, seasonLabel ? seasonStartYear(seasonLabel) : null);
+  const squadNeed = biggestSquadNeed(rows, seasonLabel ? seasonStartYear(seasonLabel) : null, savedPositions(savedLineup.data));
   const lineupSubtitle = suggestion ? "Suggested lineup — natural positions first" : tacticQuery.data && JSON.stringify(lineup) === JSON.stringify(tacticQuery.data.lineup) ? "Your saved lineup" : filled > 0 ? "Your current lineup" : "Choose players or use Suggest lineup";
   const pitchNodes = nodes.map((n) => ({
     ...n,

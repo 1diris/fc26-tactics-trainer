@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ChallengeObjective } from "@/components/challenge-objective";
 import { supabase } from "@/integrations/supabase/client";
 import { score, challengeStanding, challengeMoneyText, challengeSeasonNumber, type Completion } from "@/lib/challenges/catalogue";
+import { seasonPhases, currentPhase, nextUp } from "@/lib/challenges/phases";
 import { getChallengeProgress, startChallenge, updateChallenge, verifyChallengeGoal, unlinkChallenge } from "@/lib/challenges.functions";
 
 const progressQuery = (challengeId: string) => queryOptions({ queryKey: ["challenge", challengeId], queryFn: () => getChallengeProgress({ data: { challengeId } }), staleTime: 0 });
@@ -56,6 +57,8 @@ function ChallengePage() {
     ...(challenge.startingPoint.europe ? ([["Europe", challenge.startingPoint.europe]] as [string, string][]) : []),
     ["Seasons", challenge.seasons],
   ];
+  const phased = challenge.seasonGoals.some((season) => seasonPhases(season.goals).length > 0);
+  const upcoming = phased && data.progress ? nextUp(challenge, completions, standing.currentSeason) : [];
   const quiet =
     "inline-flex min-h-11 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card disabled:opacity-50";
   const label = "text-[13px] text-ov-muted";
@@ -80,6 +83,24 @@ function ChallengePage() {
           {challenge.private && <p className="mt-2 text-[13px] text-ov-muted">Private · Only you</p>}
           <h1 className="mt-2">{challenge.title}</h1>
           <p className="mt-2 text-[15px] text-ov-muted">{challenge.subtitle}</p>
+          {upcoming.length > 0 && (
+            <section className="mt-6" aria-labelledby="next-up-heading">
+              <h2 id="next-up-heading" className={label}>Next up</h2>
+              <ul className="mt-2 border-t border-ov-line">
+                {upcoming.map((item) => (
+                  <li key={item.goal.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-ov-line py-3">
+                    <span className="min-w-0">
+                      <span className="block text-[15px] leading-relaxed">{challengeMoneyText(item.goal.text)}</span>
+                      <span className="mt-1 block text-[13px] text-ov-muted">
+                        Season {item.season}{item.phase ? ` · ${item.phase}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 pt-0.5 text-[13px] tabular-nums text-ov-muted">+{item.goal.points} p</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <p className="mt-4 text-[15px] leading-relaxed text-ov-muted">{challenge.description}</p>
           <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t border-ov-line sm:grid-cols-3">
             {facts.map(([name, value]) => (
@@ -135,7 +156,24 @@ function ChallengePage() {
                   </div>
                   <p className="mt-2 text-[13px] leading-relaxed text-ov-muted">{season.theme}</p>
                 </summary>
-                {season.goals.map((goal) => objective(goal, goal.text, undefined, goal.points))}
+                {seasonPhases(season.goals).length === 0
+                  ? season.goals.map((goal) => objective(goal, goal.text, goal.help, goal.points))
+                  : seasonPhases(season.goals).map((phase) => {
+                      const active = season.season === standing.currentSeason && phase.phase === currentPhase(season.goals, completions);
+                      return (
+                        <details key={`${phase.phase}-${active}`} open={active} className="group/phase">
+                          <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-ov-line py-3 pl-4 [&::-webkit-details-marker]:hidden">
+                            <h4 className="text-[15px] font-medium">{phase.phase}</h4>
+                            <span className="flex items-center gap-2 text-[13px] tabular-nums text-ov-muted">
+                              {phase.goals.reduce((sum, goal) => sum + (completions[goal.id]?.completed ? goal.points : 0), 0)} /{" "}
+                              {phase.goals.reduce((sum, goal) => sum + goal.points, 0)} p
+                              <ChevronDown className="size-4 shrink-0 transition-transform group-open/phase:rotate-180" aria-hidden />
+                            </span>
+                          </summary>
+                          {phase.goals.map((goal) => objective(goal, goal.text, goal.help, goal.points))}
+                        </details>
+                      );
+                    })}
               </details>
             ))}
           </div>
@@ -154,6 +192,7 @@ function ChallengePage() {
               House rules <ChevronDown className="ov-chevron size-4" aria-hidden />
             </summary>
             <div className="pb-2">
+              {challenge.rulesNote && <p className="pb-2 text-[13px] leading-relaxed text-ov-muted">{challenge.rulesNote}</p>}
               {challenge.rules.map((rule) => objective(rule, rule.title, rule.description, undefined, rule.type === "hard"))}
             </div>
           </details>

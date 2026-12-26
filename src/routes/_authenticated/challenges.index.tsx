@@ -21,7 +21,7 @@ function ChallengesPage() {
       <AppHeader />
       <main className="mx-auto max-w-[848px] px-6 pb-16 pt-10">
         <h1>Challenges</h1>
-        <p className="mt-2 text-[15px] text-ov-muted">A new club. Five seasons. Your legacy.</p>
+        <p className="mt-2 text-[15px] text-ov-muted">Pick a club. Set the rules. Build your legacy.</p>
         <ul className="mt-10 space-y-4">
           {challenges.map((challenge) => (
             <li key={challenge.id}>

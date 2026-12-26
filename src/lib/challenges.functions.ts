@@ -48,7 +48,7 @@ export const getChallengeProgress = createServerFn({ method: "GET" }).middleware
     const names = new Map((players.data ?? []).map(p => [p.id, p.name]));
     for (const season of challenge.seasonGoals) {
       const seasonIds = new Set((seasons.data ?? []).filter(s => matchesChallengeSeason(challenge, s.label, season.season)).map(s => s.id));
-      const squad = (snapshots.data ?? []).filter(s => seasonIds.has(s.season_id)).map(s => ({ name: names.get(s.player_id) ?? "", position: s.position, overall: s.overall, wage: s.wage, stats: s.stats }));
+      const squad = (snapshots.data ?? []).filter(s => seasonIds.has(s.season_id)).map(s => ({ name: names.get(s.player_id) ?? "", position: s.position, overall: s.overall, wage: s.wage, stats: s.stats, age: s.age }));
       for (const goal of season.goals) if (goal.verify.method === "career") liveGoals[goal.id] = liveCareerGoal(goal.verify, squad);
     }
   }

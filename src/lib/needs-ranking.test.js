@@ -160,3 +160,38 @@ describe("quick picks and the Sort choice", () => {
     for (const preset of ["wonderkids", "gems", "bargains"]) expect(sortApplies(preset)).toBe(false);
   });
 });
+
+import { savedPositions, countedPosition } from "./squad-needs";
+describe("saved lineup positions", () => {
+  // The reported save: Spence (84) is registered LB, Baum (75) is the only senior RB, Dorgu (81) is registered LM.
+  const squad = [
+    ...solid({ RB: [75, 63], LB: [84, 70], LW: [83, 81] }),
+  ];
+  const spence = squad.find((row) => row.player.id === "LB0");
+  const dorgu = squad.find((row) => row.player.id === "LW1");
+  const tactic = { formation: "4-2-1-3", lineup: { rb: spence.player.id, lb: dorgu.player.id, lcm: "RB0", cdm: null } };
+  test("without a saved lineup RB is the biggest need", () => {
+    expect(biggestSquadNeed(squad, SEASON)?.position).toBe("RB");
+  });
+  test("Spence saved at RB and Dorgu saved at LB count there, so RB is no longer a need", () => {
+    const saved = savedPositions(tactic);
+    expect(need(squad, "RB").bestOverall).toBe(75);
+    const rb = analyseSquadNeeds(squad, SEASON, saved).find((entry) => entry.position === "RB");
+    const lb = analyseSquadNeeds(squad, SEASON, saved).find((entry) => entry.position === "LB");
+    expect(rb.bestOverall).toBe(84);
+    expect(rb.naturalCount).toBe(3);
+    expect(lb.bestOverall).toBe(81);
+    expect(biggestSquadNeed(squad, SEASON, saved)?.position).not.toBe("RB");
+  });
+  test("each player counts once in total: at his saved position, not also at his registered one", () => {
+    const saved = savedPositions(tactic);
+    const needs = analyseSquadNeeds(squad, SEASON, saved);
+    expect(needs.reduce((sum, entry) => sum + entry.naturalCount, 0)).toBe(squad.length);
+    expect(needs.find((entry) => entry.position === "LB").naturalCount).toBe(2); // Amass + Dorgu, not Spence
+    expect(countedPosition(spence, saved)).toBe("RB");
+  });
+  test("slots that are not in the saved formation are ignored, and no lineup changes nothing", () => {
+    expect(savedPositions(tactic).has("RB0")).toBe(false);
+    expect(analyseSquadNeeds(squad, SEASON, savedPositions(null))).toEqual(analyseSquadNeeds(squad, SEASON));
+  });
+});
