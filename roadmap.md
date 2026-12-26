@@ -59,3 +59,10 @@
 - [x] Compact tappable Import review, missing/uncertain first with a count; test phone and desktop in a temporary career.
 - [x] Restyle Privacy and Terms without changing text; report photo/AI/storage/retention gaps and suggest wording for approval.
 - [x] Check landing-page promises and remove overclaims; do not publish.
+
+## Photo privacy
+- [x] Delete originals on save; delete other photos after 7 days (daily clean-up, runs once published).
+- [x] Delete photos with a career and everything with an account; "Delete account" in the Account menu.
+- [x] Remove metadata before upload; two-account access test passed.
+- [ ] Old photos (165 squad photos, 1 challenge photo): delete only after the user approves.
+- [ ] Privacy page: draft written; publish only after the user approves the text and settles the unverified points.

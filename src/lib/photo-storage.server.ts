@@ -1,0 +1,71 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+type Client = SupabaseClient<Database>;
+
+export const CAREER_PHOTOS = "career-screenshots";
+const CHUNK = 100;
+
+/** Deletes stored photos and returns how many were asked for. Throws when storage refuses. */
+export async function removePhotos(client: Client, bucket: string, paths: string[]): Promise<number> {
+  for (let offset = 0; offset < paths.length; offset += CHUNK) {
+    const { error } = await client.storage.from(bucket).remove(paths.slice(offset, offset + CHUNK));
+    if (error) throw new Error("Stored photos could not be deleted. Try again.");
+  }
+  return paths.length;
+}
+
+/**
+ * Deletes every stored photo of the signed-in user, or only those of one
+ * career. Runs as the user, so it can never reach another user's photos.
+ */
+export async function removeOwnPhotos(client: Client, careerId?: string): Promise<number> {
+  let removed = 0;
+  for (let round = 0; round < 50; round += 1) {
+    const { data, error } = await client.rpc("own_photo_paths", careerId ? { p_career_id: careerId } : {});
+    if (error) throw new Error(error.message);
+    const rows = data ?? [];
+    if (rows.length === 0) return removed;
+    const byBucket = new Map<string, string[]>();
+    for (const row of rows) byBucket.set(row.bucket, [...(byBucket.get(row.bucket) ?? []), row.path]);
+    for (const [bucket, paths] of byBucket) removed += await removePhotos(client, bucket, paths);
+  }
+  throw new Error("Stored photos could not be deleted. Try again.");
+}
+
+/**
+ * Deletes the original photos of a saved import; the player data read from
+ * them stays. A failure is not passed on: the daily clean-up tries again.
+ */
+export async function deleteSavedPhotos(client: Client, careerId: string, batchId: string): Promise<number> {
+  try {
+    const { data, error } = await client
+      .from("screenshot_imports")
+      .select("storage_path")
+      .eq("career_id", careerId)
+      .eq("batch_id", batchId)
+      .eq("status", "approved")
+      .is("photo_deleted_at", null)
+      .limit(200);
+    if (error) throw new Error(error.message);
+    const paths = (data ?? []).map((row) => row.storage_path);
+    if (paths.length === 0) return 0;
+    await removePhotos(client, CAREER_PHOTOS, paths);
+    await markPhotosDeleted(client, paths);
+    return paths.length;
+  } catch (error) {
+    console.error("[photos] saved originals not deleted yet", batchId, error instanceof Error ? error.message : error);
+    return 0;
+  }
+}
+
+export async function markPhotosDeleted(client: Client, paths: string[]): Promise<void> {
+  for (let offset = 0; offset < paths.length; offset += CHUNK) {
+    const { error } = await client
+      .from("screenshot_imports")
+      .update({ photo_deleted_at: new Date().toISOString() })
+      .in("storage_path", paths.slice(offset, offset + CHUNK))
+      .is("photo_deleted_at", null);
+    if (error) throw new Error(error.message);
+  }
+}

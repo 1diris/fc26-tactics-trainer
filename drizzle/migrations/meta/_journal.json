@@ -92,6 +92,20 @@
       "when": 1798280557186,
       "tag": "0012_repair_stripped_multibyte_spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798287916090,
+      "tag": "0013_photo_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798288175327,
+      "tag": "0014_photo_retention_owner_and_start",
+      "breakpoints": true
     }
   ]
 }

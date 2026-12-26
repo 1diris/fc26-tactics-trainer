@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { ChevronDown, LogOut, Trophy } from "lucide-react";
+import { ChevronDown, LogOut, Trash2, Trophy } from "lucide-react";
+import { DeleteAccountDialog } from "@/components/delete-account-dialog";
 import { BrandLogo } from "@/components/brand-logo";
 
 type Me = { name: string; email: string };
@@ -21,6 +22,7 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -123,6 +125,16 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
                 >
                   <LogOut className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Log out
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setDeleting(true);
+                  }}
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-[15px] text-ov-danger transition-colors duration-200 hover:bg-ov-line"
+                >
+                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Delete account
+                </button>
               </div>
             )}
           </div>
@@ -172,9 +184,20 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
             >
               <LogOut className="h-4 w-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Log out
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setDeleting(true);
+              }}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-[15px] text-ov-danger"
+            >
+              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Delete account
+            </button>
           </div>
         </div>
       )}
+      <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} email={me?.email ?? ""} />
     </header>
   );
 }

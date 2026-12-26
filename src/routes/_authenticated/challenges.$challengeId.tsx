@@ -1,3 +1,4 @@
+import { stripPhotoMetadata } from "@/lib/photo-clean";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +33,10 @@ function ChallengePage() {
     const { data: session } = await supabase.auth.getUser(); if (!session.user) throw new Error("Please sign in again.");
     const paths: string[] = []; let submitted = false;
     try {
-      for (const file of files) { const path = `${session.user.id}/${challengeId}/${goalId}/${crypto.randomUUID()}.${file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"}`; const { error } = await supabase.storage.from("challenge-screenshots").upload(path, file, { contentType: file.type }); if (error) throw new Error(error.message); paths.push(path); }
+      for (const file of files) {
+        // Only the picture leaves the device: location and other metadata are removed first.
+        const clean = await stripPhotoMetadata(file);
+        const path = `${session.user.id}/${challengeId}/${goalId}/${crypto.randomUUID()}.${clean.type === "image/png" ? "png" : "jpg"}`; const { error } = await supabase.storage.from("challenge-screenshots").upload(path, clean, { contentType: clean.type }); if (error) throw new Error(error.message); paths.push(path); }
       submitted = true; await verify({ data: { challengeId, goalId, paths } });
     } finally { if (!submitted && paths.length) await supabase.storage.from("challenge-screenshots").remove(paths); await refresh(); }
   }

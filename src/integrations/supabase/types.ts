@@ -243,6 +243,22 @@ export type Database = {
         }
         Relationships: []
       }
+      photo_retention_settings: {
+        Row: {
+          auto_delete_from: string
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          auto_delete_from: string
+          id?: boolean
+        }
+        Update: {
+          auto_delete_from?: string
+          id?: boolean
+        }
+        Relationships: []
+      }
       player_snapshots: {
         Row: {
           age: number | null
@@ -446,6 +462,7 @@ export type Database = {
           file_name: string | null
           id: string
           mime_type: string | null
+          photo_deleted_at: string | null
           player_count: number | null
           raw_result: Json | null
           season_id: string | null
@@ -465,6 +482,7 @@ export type Database = {
           file_name?: string | null
           id?: string
           mime_type?: string | null
+          photo_deleted_at?: string | null
           player_count?: number | null
           raw_result?: Json | null
           season_id?: string | null
@@ -483,6 +501,7 @@ export type Database = {
           file_name?: string | null
           id?: string
           mime_type?: string | null
+          photo_deleted_at?: string | null
           player_count?: number | null
           raw_result?: Json | null
           season_id?: string | null
@@ -742,6 +761,7 @@ export type Database = {
           file_name: string | null
           id: string
           mime_type: string | null
+          photo_deleted_at: string | null
           player_count: number | null
           raw_result: Json | null
           season_id: string | null
@@ -782,6 +802,13 @@ export type Database = {
         }[]
       }
       fix_mojibake: { Args: { t: string }; Returns: string }
+      own_photo_paths: {
+        Args: { p_career_id?: string }
+        Returns: {
+          bucket: string
+          path: string
+        }[]
+      }
       reserve_challenge_verification: {
         Args: { p_challenge_id: string; p_goal_id: string; p_paths: string[] }
         Returns: string
@@ -793,6 +820,14 @@ export type Database = {
       screenshot_import_worker_url: {
         Args: { p_origin: string }
         Returns: string
+      }
+      stale_career_photos: {
+        Args: { p_days: number; p_limit?: number }
+        Returns: {
+          path: string
+          saved: boolean
+          uploaded_at: string
+        }[]
       }
     }
     Enums: {

@@ -28,6 +28,7 @@ import { Route as AuthenticatedKarriererIdImportRouteImport } from './routes/_au
 import { Route as AuthenticatedKarriererIdMarkedRouteImport } from './routes/_authenticated/karrierer.$id.marked'
 import { Route as AuthenticatedKarriererIdTaktikRouteImport } from './routes/_authenticated/karrierer.$id.taktik'
 import { Route as AuthenticatedKarriererIdTrupRouteImport } from './routes/_authenticated/karrierer.$id.trup'
+import { Route as ApiPublicJobsDeleteOldPhotosRouteImport } from './routes/api/public/jobs/delete-old-photos'
 import { Route as AuthenticatedKarriererIdSpillerPlayerIdRouteImport } from './routes/_authenticated/karrierer.$id.spiller.$playerId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -134,6 +135,12 @@ const AuthenticatedKarriererIdTrupRoute =
     path: '/trup',
     getParentRoute: () => AuthenticatedKarriererIdRoute,
   } as any)
+const ApiPublicJobsDeleteOldPhotosRoute =
+  ApiPublicJobsDeleteOldPhotosRouteImport.update({
+    id: '/api/public/jobs/delete-old-photos',
+    path: '/api/public/jobs/delete-old-photos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedKarriererIdSpillerPlayerIdRoute =
   AuthenticatedKarriererIdSpillerPlayerIdRouteImport.update({
     id: '/spiller/$playerId',
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/karrierer/$id/marked': typeof AuthenticatedKarriererIdMarkedRoute
   '/karrierer/$id/taktik': typeof AuthenticatedKarriererIdTaktikRoute
   '/karrierer/$id/trup': typeof AuthenticatedKarriererIdTrupRoute
+  '/api/public/jobs/delete-old-photos': typeof ApiPublicJobsDeleteOldPhotosRoute
   '/karrierer/$id/': typeof AuthenticatedKarriererIdIndexRoute
   '/karrierer/$id/spiller/$playerId': typeof AuthenticatedKarriererIdSpillerPlayerIdRoute
 }
@@ -179,6 +187,7 @@ export interface FileRoutesByTo {
   '/karrierer/$id/marked': typeof AuthenticatedKarriererIdMarkedRoute
   '/karrierer/$id/taktik': typeof AuthenticatedKarriererIdTaktikRoute
   '/karrierer/$id/trup': typeof AuthenticatedKarriererIdTrupRoute
+  '/api/public/jobs/delete-old-photos': typeof ApiPublicJobsDeleteOldPhotosRoute
   '/karrierer/$id': typeof AuthenticatedKarriererIdIndexRoute
   '/karrierer/$id/spiller/$playerId': typeof AuthenticatedKarriererIdSpillerPlayerIdRoute
 }
@@ -202,6 +211,7 @@ export interface FileRoutesById {
   '/_authenticated/karrierer/$id/marked': typeof AuthenticatedKarriererIdMarkedRoute
   '/_authenticated/karrierer/$id/taktik': typeof AuthenticatedKarriererIdTaktikRoute
   '/_authenticated/karrierer/$id/trup': typeof AuthenticatedKarriererIdTrupRoute
+  '/api/public/jobs/delete-old-photos': typeof ApiPublicJobsDeleteOldPhotosRoute
   '/_authenticated/karrierer/$id/': typeof AuthenticatedKarriererIdIndexRoute
   '/_authenticated/karrierer/$id/spiller/$playerId': typeof AuthenticatedKarriererIdSpillerPlayerIdRoute
 }
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/karrierer/$id/marked'
     | '/karrierer/$id/taktik'
     | '/karrierer/$id/trup'
+    | '/api/public/jobs/delete-old-photos'
     | '/karrierer/$id/'
     | '/karrierer/$id/spiller/$playerId'
   fileRoutesByTo: FileRoutesByTo
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/karrierer/$id/marked'
     | '/karrierer/$id/taktik'
     | '/karrierer/$id/trup'
+    | '/api/public/jobs/delete-old-photos'
     | '/karrierer/$id'
     | '/karrierer/$id/spiller/$playerId'
   id:
@@ -267,6 +279,7 @@ export interface FileRouteTypes {
     | '/_authenticated/karrierer/$id/marked'
     | '/_authenticated/karrierer/$id/taktik'
     | '/_authenticated/karrierer/$id/trup'
+    | '/api/public/jobs/delete-old-photos'
     | '/_authenticated/karrierer/$id/'
     | '/_authenticated/karrierer/$id/spiller/$playerId'
   fileRoutesById: FileRoutesById
@@ -281,6 +294,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiPublicImportWorkerRoute: typeof ApiPublicImportWorkerRoute
   ApiPublicPlayerFaceRoute: typeof ApiPublicPlayerFaceRoute
+  ApiPublicJobsDeleteOldPhotosRoute: typeof ApiPublicJobsDeleteOldPhotosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -418,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKarriererIdTrupRouteImport
       parentRoute: typeof AuthenticatedKarriererIdRoute
     }
+    '/api/public/jobs/delete-old-photos': {
+      id: '/api/public/jobs/delete-old-photos'
+      path: '/api/public/jobs/delete-old-photos'
+      fullPath: '/api/public/jobs/delete-old-photos'
+      preLoaderRoute: typeof ApiPublicJobsDeleteOldPhotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/karrierer/$id/spiller/$playerId': {
       id: '/_authenticated/karrierer/$id/spiller/$playerId'
       path: '/spiller/$playerId'
@@ -483,6 +504,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiPublicImportWorkerRoute: ApiPublicImportWorkerRoute,
   ApiPublicPlayerFaceRoute: ApiPublicPlayerFaceRoute,
+  ApiPublicJobsDeleteOldPhotosRoute: ApiPublicJobsDeleteOldPhotosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -123,6 +123,16 @@ export const deleteCareer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    const { data: career, error: findError } = await context.supabase
+      .from("careers")
+      .select("id")
+      .eq("id", data.careerId)
+      .maybeSingle();
+    if (findError) throw new Error(findError.message);
+    if (!career) throw new Error("Career not found.");
+    // The career's uploaded photos go first, so none are left behind.
+    const { removeOwnPhotos } = await import("./photo-storage.server");
+    await removeOwnPhotos(context.supabase, career.id);
     const { error } = await context.supabase.from("careers").delete().eq("id", data.careerId);
     if (error) throw new Error(error.message);
     return { ok: true };

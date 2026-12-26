@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { careerDataQuery, importBatchQuery, importsQuery, seasonSummariesQuery } from "@/lib/career-queries";
+import { stripPhotoMetadata } from "@/lib/photo-clean";
 import { closeImports, queueImportPhotos, readImportNow, retryImports } from "@/lib/import.functions";
 import { importStatusLabel, photoState } from "@/lib/import-batch";
 import { saveYouthPlayers } from "@/lib/youth.functions";
@@ -384,13 +385,16 @@ function ImportPage() {
         const file = pendingFiles.current.get(job.key);
         if (!file) continue;
         try {
-          const path = `${userId}/${id}/${batchId}/${job.key}.${EXTENSIONS[job.mimeType] ?? "jpg"}`;
+          // Only the picture leaves the device: location and other metadata are removed first.
+          const clean = await stripPhotoMetadata(file);
+          const mimeType = clean.type;
+          const path = `${userId}/${id}/${batchId}/${job.key}.${EXTENSIONS[mimeType] ?? "jpg"}`;
           const { error: uploadError } = await supabase.storage
             .from("career-screenshots")
-            .upload(path, file, { contentType: job.mimeType, upsert: false });
+            .upload(path, clean, { contentType: mimeType, upsert: false });
           // "Already exists" means an earlier, interrupted try did get the file there.
           if (uploadError && !/exists|duplicate/i.test(uploadError.message)) throw new Error(uploadError.message);
-          sent.push({ key: job.key, path, name: job.name, mimeType: job.mimeType });
+          sent.push({ key: job.key, path, name: job.name, mimeType });
         } catch (error) {
           const message = readableError(error);
           setUploads((list) => list.map((entry) => (entry.key === job.key ? { ...entry, error: message } : entry)));
@@ -576,6 +580,9 @@ function ImportPage() {
         });
       }
 
+      // Close the round before reporting success: this is what deletes the
+      // original photos, so it must not be cut off by leaving the page.
+      await closeReview("approved");
       return { squad: squadResult, youth: youthResult };
     },
     onSuccess: (result) => {
@@ -585,7 +592,6 @@ function ImportPage() {
       void queryClient.invalidateQueries({ queryKey: ["season-summaries", id] });
       const squadTotal = result.squad.created + result.squad.updated;
       const youthTotal = result.youth.created + result.youth.updated;
-      void closeReview("approved");
       if (result.squad.removed > 0) toast.success(`${result.squad.removed} players removed from the squad.`);
       toast.success(
         `Squad: ${result.squad.created} new, ${result.squad.updated} updated · Academy: ${result.youth.created} new, ${result.youth.updated} updated.`,

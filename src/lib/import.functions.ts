@@ -192,6 +192,11 @@ export const closeImports = createServerFn({ method: "POST" })
     }
     const { error } = await scope().not("status", "in", "(approved,discarded)");
     if (error) throw new Error(error.message);
+    if (data.outcome === "approved") {
+      // The import is saved: the original photos are no longer needed.
+      const { deleteSavedPhotos } = await import("./photo-storage.server");
+      await deleteSavedPhotos(supabase, data.careerId, data.batchId);
+    }
     return { closed: true };
   });
 
