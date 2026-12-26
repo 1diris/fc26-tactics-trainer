@@ -130,6 +130,7 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
                     </p>
                     <p className="mt-1">Read: {row.extracted_value === null ? "—" : String(row.extracted_value)}</p>
                     <p className="mt-1">{row.details}</p>
+                    {row.photos_deleted_at && <p className="mt-1">Screenshot deleted after reading.</p>}
                     <div className="mt-2 flex gap-2">
                       {row.imageUrls.map((url, index) => (
                         <a key={url} href={url} target="_blank" rel="noreferrer">

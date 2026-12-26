@@ -107,6 +107,7 @@ export type Database = {
           extracted_value: Json | null
           goal_id: string
           id: string
+          photos_deleted_at: string | null
           status: string
           storage_paths: string[]
           user_id: string
@@ -120,6 +121,7 @@ export type Database = {
           extracted_value?: Json | null
           goal_id: string
           id?: string
+          photos_deleted_at?: string | null
           status?: string
           storage_paths?: string[]
           user_id: string
@@ -132,6 +134,7 @@ export type Database = {
           extracted_value?: Json | null
           goal_id?: string
           id?: string
+          photos_deleted_at?: string | null
           status?: string
           storage_paths?: string[]
           user_id?: string
@@ -822,6 +825,14 @@ export type Database = {
         Returns: string
       }
       stale_career_photos: {
+        Args: { p_days: number; p_limit?: number }
+        Returns: {
+          path: string
+          saved: boolean
+          uploaded_at: string
+        }[]
+      }
+      stale_challenge_photos: {
         Args: { p_days: number; p_limit?: number }
         Returns: {
           path: string

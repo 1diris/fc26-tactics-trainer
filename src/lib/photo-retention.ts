@@ -16,6 +16,15 @@ export function photoDeleteDue(photo: { saved: boolean; uploadedAt: string }, no
   return now - uploaded >= PHOTO_RETENTION_DAYS * DAY_MS;
 }
 
+/**
+ * A challenge screenshot counts as finished once it was read with a clear
+ * result; it is then deleted like the photos of a saved import. The reading
+ * and the result stay in the verification history.
+ */
+export function challengePhotoRead(status: string): boolean {
+  return status === "approved" || status === "not_met";
+}
+
 /** Longest edge of a photo after it is redrawn without its metadata. */
 export const CLEAN_PHOTO_MAX_EDGE = 4096;
 

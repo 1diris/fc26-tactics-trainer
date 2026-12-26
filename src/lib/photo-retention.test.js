@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PHOTO_RETENTION_DAYS, cleanPhotoSize, photoDeleteDue } from "./photo-retention";
+import { PHOTO_RETENTION_DAYS, challengePhotoRead, cleanPhotoSize, photoDeleteDue } from "./photo-retention";
 
 const now = Date.parse("2026-12-26T12:00:00Z");
 const daysAgo = (days) => new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
@@ -24,5 +24,15 @@ describe("photo retention", () => {
   test("a cleaned photo keeps its size unless an edge is over the limit", () => {
     expect(cleanPhotoSize(4032, 3024)).toEqual({ width: 4032, height: 3024 });
     expect(cleanPhotoSize(8064, 6048)).toEqual({ width: 4096, height: 3072 });
+  });
+
+  test("a challenge screenshot is deleted once read with a clear result, otherwise after 7 days", () => {
+    expect(challengePhotoRead("approved")).toBe(true);
+    expect(challengePhotoRead("not_met")).toBe(true);
+    for (const status of ["pending", "error", "denied"]) {
+      expect(challengePhotoRead(status)).toBe(false);
+      expect(photoDeleteDue({ saved: challengePhotoRead(status), uploadedAt: daysAgo(6) }, now)).toBe(false);
+      expect(photoDeleteDue({ saved: challengePhotoRead(status), uploadedAt: daysAgo(7) }, now)).toBe(true);
+    }
   });
 });

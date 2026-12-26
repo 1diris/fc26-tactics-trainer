@@ -4,6 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 type Client = SupabaseClient<Database>;
 
 export const CAREER_PHOTOS = "career-screenshots";
+export const CHALLENGE_PHOTOS = "challenge-screenshots";
 const CHUNK = 100;
 
 /** Deletes stored photos and returns how many were asked for. Throws when storage refuses. */
@@ -66,6 +67,18 @@ export async function markPhotosDeleted(client: Client, paths: string[]): Promis
       .update({ photo_deleted_at: new Date().toISOString() })
       .in("storage_path", paths.slice(offset, offset + CHUNK))
       .is("photo_deleted_at", null);
+    if (error) throw new Error(error.message);
+  }
+}
+
+/** Records that challenge screenshots were deleted; the reading and result stay. */
+export async function markChallengePhotosDeleted(client: Client, paths: string[]): Promise<void> {
+  for (let offset = 0; offset < paths.length; offset += CHUNK) {
+    const { error } = await client
+      .from("challenge_verifications")
+      .update({ photos_deleted_at: new Date().toISOString() })
+      .overlaps("storage_paths", paths.slice(offset, offset + CHUNK))
+      .is("photos_deleted_at", null);
     if (error) throw new Error(error.message);
   }
 }

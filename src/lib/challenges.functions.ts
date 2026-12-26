@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { getChallenge, evaluate } from "./challenges/catalogue";
 import { isValidScreenshot } from "./screenshot-rules";
+import { challengePhotoRead } from "./photo-retention";
 import type { Json } from "@/integrations/supabase/types";
 
 const idSchema = z.object({ challengeId: z.string() });
@@ -15,6 +16,8 @@ export const getChallengeProgress = createServerFn({ method: "GET" }).middleware
   ]);
   if (progress.error || history.error) throw new Error(progress.error?.message ?? history.error?.message);
   const rows = await Promise.all((history.data ?? []).map(async (row) => {
+    // Screenshots are deleted once read; the reading and result stay in the history.
+    if (row.photos_deleted_at || row.storage_paths.length === 0) return { ...row, imageUrls: [] as string[] };
     const urls = await context.supabase.storage.from("challenge-screenshots").createSignedUrls(row.storage_paths, 3600);
     return { ...row, imageUrls: (urls.data ?? []).map((file) => file.signedUrl).filter((url): url is string => Boolean(url)) };
   }));
@@ -92,6 +95,18 @@ export const verifyChallengeGoal = createServerFn({ method: "POST" }).middleware
     if (error) throw new Error(error.message);
     const { error: updateError } = await context.supabase.rpc("change_challenge_progress", { p_challenge_id: data.challengeId, p_action: "goal", p_goal_id: data.goalId, p_completed: status === "approved", p_source: "auto" });
     if (updateError) throw new Error(updateError.message);
+    if (challengePhotoRead(status)) {
+      // Read with a clear result: the screenshots are no longer needed. A
+      // failure here is not passed on; the daily clean-up tries again.
+      try {
+        const { CHALLENGE_PHOTOS, removePhotos } = await import("./photo-storage.server");
+        await removePhotos(context.supabase, CHALLENGE_PHOTOS, data.paths);
+        const { error: markError } = await supabaseAdmin.from("challenge_verifications").update({ photos_deleted_at: new Date().toISOString() }).eq("id", verificationId).eq("user_id", context.userId);
+        if (markError) throw new Error(markError.message);
+      } catch (cause) {
+        console.error("[photos] challenge screenshots not deleted yet", verificationId, cause instanceof Error ? cause.message : cause);
+      }
+    }
     return { status, reading };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Screenshot verification failed.";

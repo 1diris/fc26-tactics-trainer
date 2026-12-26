@@ -64,6 +64,7 @@
 - [x] Delete originals on save; delete other photos after 7 days (daily clean-up, runs once published).
 - [x] Delete photos with a career and everything with an account; "Delete account" in the Account menu.
 - [x] Remove metadata before upload; two-account access test passed.
+- [x] Challenge screenshots: deleted once read with a result, otherwise after 7 days; two-account test repeated.
 - [ ] Old photos (165 squad photos, 1 challenge photo): delete only after the user approves.
 - [ ] Privacy page: draft written; publish only after the user approves the text and settles the unverified points.
 
