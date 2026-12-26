@@ -47,7 +47,7 @@ import {
   type SlotRole,
 } from "@/lib/roles";
 import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
-import { lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
+import { emptyPositions, lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
 import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 import { TacticLoadGuard } from "@/lib/tactic-load-guard";
@@ -345,6 +345,8 @@ function TacticsPage() {
 
   const filled = shape.slots.filter((slot) => lineup[slot.id]).length;
   const emptySlots = shape.slots.length - filled;
+  const emptyList = emptyPositions(shape.slots, lineup);
+  const firstEmptySlot = shape.slots.find((slot) => !lineup[slot.id]);
   const lineAverages = lineupLineAverages(shape.slots, lineup, rowById);
   const avgAge = lineupAverageAge(shape.slots, lineup, rowById);
 
@@ -681,6 +683,21 @@ function TacticsPage() {
 
       {/* 3. One line for the weakest position, then the collapsed sections. */}
       <section aria-label="Lineup details">
+        {emptyList.length > 0 && (
+          <button
+            type="button"
+            className={`${SLIM_ROW} border-t`}
+            onClick={() => setActiveSlot(firstEmptySlot?.id ?? null)}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
+              <span className="min-w-0">
+                {emptyList.length === 1 ? "Empty position" : "Empty positions"}: {emptyList.join(", ")}
+              </span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
+          </button>
+        )}
         {recTarget && recLine && (
           <Link
             to="/karrierer/$id/marked"
@@ -692,7 +709,7 @@ function TacticsPage() {
                 ? `No backup for ${recTarget.slot.position} on the bench — an injury leaves a hole in the XI.`
                 : `${recTarget.row?.player.name} at ${recTarget.slot.position} (${recTarget.ovr ?? "–"} OVR) is among the weakest in your XI, with ${recTarget.backups} backup${recTarget.backups === 1 ? "" : "s"}.`
             }
-            className={`${SLIM_ROW} border-t`}
+            className={`${SLIM_ROW} ${emptyList.length > 0 ? "" : "border-t"}`}
           >
             <span className="flex min-w-0 items-center gap-3">
               <span className="size-1.5 shrink-0 rounded-full bg-ov-warn" aria-hidden />
@@ -705,7 +722,7 @@ function TacticsPage() {
           </Link>
         )}
 
-        <details className={`ov-section ${recTarget && recLine ? "" : "border-t border-ov-line"}`}>
+        <details className={`ov-section ${(recTarget && recLine) || emptyList.length > 0 ? "" : "border-t border-ov-line"}`}>
           <summary>Depth chart <ChevronDown className="ov-chevron size-4" aria-hidden /></summary>
           <div className="overflow-x-auto pb-6">
             <table className="w-full min-w-[320px] text-[15px]">

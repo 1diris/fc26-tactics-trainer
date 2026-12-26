@@ -92,24 +92,37 @@ export function positionGroup(position: string | null | undefined): string {
   return "Unknown";
 }
 
-/** Presentation-only potential floor; never changes imported or stored ratings. */
+/**
+ * Presentation-only potential floor; never changes imported or stored ratings.
+ * An unknown potential stays unknown ("–") and is left out of averages.
+ */
 export function displayPotential(overall: number | null | undefined, potential: number | null | undefined): number | null {
-  if (overall == null) return potential ?? null;
-  return Math.max(overall, potential ?? overall);
+  if (potential == null) return null;
+  return overall == null ? potential : Math.max(overall, potential);
 }
 
+/** "1.07" for 1.07, "2.4" for 2.40, "3" for 3.00. */
+function trimmed(value: number, decimals: number): string {
+  return value.toFixed(decimals).replace(/\.?0+$/, "");
+}
+
+/** €900k, €4.1m, €68m, €1.07bn. */
 export function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return "–";
-  if (value >= 1_000_000) {
+  if (value < 0) return `-${formatMoney(-value)}`;
+  if (value >= 999_500_000) return `€${trimmed(value / 1_000_000_000, 2)}bn`;
+  if (value >= 999_500) {
     const millions = value / 1_000_000;
-    return `€${millions >= 10 ? Math.round(millions) : millions.toFixed(1).replace(".0", "")}m`;
+    return `€${millions >= 10 ? Math.round(millions) : trimmed(millions, 1)}m`;
   }
   if (value >= 1000) return `€${Math.round(value / 1000)}k`;
   return `€${Math.round(value)}`;
 }
 
+/** €9k/wk, €102k/wk, €2.4m/wk. */
 export function formatWage(value: number | null | undefined): string {
   if (value === null || value === undefined) return "–";
+  if (value >= 999_500) return `€${trimmed(value / 1_000_000, 1)}m/wk`;
   if (value >= 1000) return `€${Math.round(value / 1000)}k/wk`;
   return `€${Math.round(value)}/wk`;
 }

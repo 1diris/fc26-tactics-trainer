@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { careerDataQuery, importsQuery, seasonSummariesQuery } from "@/lib/career-queries";
-import { analyzeScreenshot } from "@/lib/import.functions";
+import { careerDataQuery, importBatchQuery, importsQuery, seasonSummariesQuery } from "@/lib/career-queries";
+import { closeImports, queueImportPhotos, readImportNow, retryImports } from "@/lib/import.functions";
+import { importStatusLabel, photoState } from "@/lib/import-batch";
 import { saveYouthPlayers } from "@/lib/youth.functions";
 import { savePlayers, type PlayerInput } from "@/lib/career.functions";
 import { autoMatchSquad } from "@/lib/fc-match.functions";
@@ -57,15 +58,17 @@ type Draft = PlayerInput & {
   target?: "squad" | "youth";
 };
 
-/** A photo that was chosen but has not been read yet. */
-type UnreadPhoto = {
+/** A chosen photo that is not on the server yet. */
+type LocalUpload = {
   key: string;
   name: string;
-  /** Set once the photo is uploaded, so a retry only has to read it. */
-  path: string | null;
   mimeType: string;
   error: string;
+  /** The page was closed before the upload finished, so the file itself is gone. */
+  lost?: boolean;
 };
+
+const EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 function readableError(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -83,25 +86,42 @@ function ImportPage() {
   const imports = useQuery(importsQuery(id));
   const summaries = useQuery(seasonSummariesQuery(id));
 
-  const analyze = useServerFn(analyzeScreenshot);
+  const queuePhotos = useServerFn(queueImportPhotos);
+  const readNow = useServerFn(readImportNow);
+  const retryPhotos = useServerFn(retryImports);
+  const closePhotos = useServerFn(closeImports);
   const save = useServerFn(savePlayers);
   const saveYouth = useServerFn(saveYouthPlayers);
   const runAutoMatch = useServerFn(autoMatchSquad);
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const batch = useQuery(importBatchQuery(id));
+  const batchKey = importBatchQuery(id).queryKey;
+  const serverPhotos = batch.data?.photos ?? [];
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
-  const [importId, setImportId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [onlyChanges, setOnlyChanges] = useState(false);
   const [removeIds, setRemoveIds] = useState<Set<string>>(new Set());
   const [keepIds, setKeepIds] = useState<Set<string>>(new Set());
-  const [failed, setFailed] = useState<UnreadPhoto[]>([]);
-  const [photoTotal, setPhotoTotal] = useState(0);
-  // Chosen files wait here until they are uploaded, so "Try again" can resend them.
+  // Photos that are chosen but not on the server yet.
+  const [uploads, setUploadsState] = useState<LocalUpload[]>([]);
+  const uploadsRef = useRef<LocalUpload[]>([]);
+  const setUploads = (next: (list: LocalUpload[]) => LocalUpload[]) => {
+    uploadsRef.current = next(uploadsRef.current);
+    setUploadsState(uploadsRef.current);
+  };
+  // The files themselves; they only live as long as the page does.
   const pendingFiles = useRef(new Map<string, File>());
-  const photoTotalRef = useRef(0);
+  const uploadRunning = useRef(false);
+  const autoResumes = useRef(0);
+  const newBatchId = useRef<string | null>(null);
+  // Which read photos are already in the approval list, and for which round.
+  const mergedIds = useRef(new Set<string>());
+  const draftBatch = useRef<string | null>(null);
+  const [restored, setRestored] = useState(false);
+  const clientReading = useRef(false);
+
 
   const seasons = sortedSeasons(data.seasons);
   const activeSeason =
@@ -157,10 +177,16 @@ function ImportPage() {
   const counts = diffCounts(diffs.filter((_, i) => withTarget[i]?.target !== "youth"));
   const hasExistingSquad = data.players.length > 0;
   // With a photo still unread, "not found" would be a guess: wait until every photo is in.
+  const localFailed = uploading ? [] : uploads.filter((entry) => entry.error || entry.lost);
+  const serverFailed = serverPhotos.filter((photo) => photo.state === "failed");
+  const readingCount = serverPhotos.filter((photo) => photo.state === "reading").length;
+  const readCount = serverPhotos.filter((photo) => photo.state === "read").length;
+  const photoTotal = serverPhotos.length + uploads.length;
+  const failedCount = serverFailed.length + localFailed.length;
+  const busy = uploading || readingCount > 0;
+  const allPhotosIn = failedCount === 0 && !busy && uploads.length === 0;
   const missingPlayers =
-    drafts && drafts.length > 0 && failed.length === 0 && !uploading
-      ? missingFromImport(data.players, resolutions)
-      : [];
+    drafts && drafts.length > 0 && allPhotosIn ? missingFromImport(data.players, resolutions) : [];
   const answerMissing = (pid: string, answer: "sold" | "here") => {
     const move = (prev: Set<string>, add: boolean) => {
       const next = new Set(prev);
@@ -183,7 +209,7 @@ function ImportPage() {
     return !playerId || !savedOvr.has(playerId);
   }).length;
   const noOvrWarning = missingOvrMessage(noOvrCount);
-  const unreadWarning = unreadPhotosMessage(failed.length, photoTotal);
+  const unreadWarning = unreadPhotosMessage(failedCount, photoTotal);
 
   const formatDiffValue = (field: DiffField, value: string | number | null) => {
     if (value === null || value === "") return "–";
@@ -215,166 +241,285 @@ function ImportPage() {
 
   const MAX_FILES = 10;
   const storageKey = `import-drafts-${id}`;
+  const uploadsKey = `import-uploads-${id}`;
 
-  // Restore an unsaved approval list, so it does not disappear if the page
-  // reloads or the user switches tabs mid-review.
+  // Restore an unsaved approval list (with the user's corrections) after a
+  // reload, and notice photos whose upload was cut off when the page closed.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const stored = window.sessionStorage.getItem(storageKey);
-    if (!stored) return;
     try {
-      const parsed = JSON.parse(stored) as {
-        drafts?: Draft[];
-        importId?: string | null;
-        failed?: UnreadPhoto[];
-        photoTotal?: number;
-      };
-      const unread = Array.isArray(parsed.failed) ? parsed.failed : [];
-      if ((Array.isArray(parsed.drafts) && parsed.drafts.length > 0) || unread.length > 0) {
-        setDrafts(Array.isArray(parsed.drafts) && parsed.drafts.length > 0 ? parsed.drafts : null);
-        setImportId(parsed.importId ?? null);
-        setFailed(unread);
-        photoTotalRef.current = typeof parsed.photoTotal === "number" ? parsed.photoTotal : unread.length;
-        setPhotoTotal(photoTotalRef.current);
+      const stored = window.sessionStorage.getItem(storageKey);
+      const parsed = stored
+        ? (JSON.parse(stored) as { drafts?: Draft[]; batchId?: string; mergedIds?: string[] })
+        : null;
+      if (parsed?.batchId && Array.isArray(parsed.drafts) && Array.isArray(parsed.mergedIds)) {
+        draftBatch.current = parsed.batchId;
+        mergedIds.current = new Set(parsed.mergedIds);
+        setDrafts(parsed.drafts.length > 0 ? parsed.drafts : null);
+      }
+      const lost = window.localStorage.getItem(uploadsKey);
+      const names = lost ? (JSON.parse(lost) as { key: string; name: string }[]) : [];
+      if (Array.isArray(names) && names.length > 0) {
+        setUploads(() =>
+          names.map((entry) => ({
+            key: entry.key,
+            name: entry.name,
+            mimeType: "",
+            error: "Not uploaded before the page closed. Choose this photo again.",
+            lost: true,
+          })),
+        );
       }
     } catch {
       window.sessionStorage.removeItem(storageKey);
+      window.localStorage.removeItem(uploadsKey);
     }
-  }, [storageKey]);
+    setRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, uploadsKey]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if ((drafts && drafts.length > 0) || failed.length > 0) {
-      window.sessionStorage.setItem(storageKey, JSON.stringify({ drafts, importId, failed, photoTotal }));
+    if (typeof window === "undefined" || !restored) return;
+    if (drafts && drafts.length > 0 && draftBatch.current) {
+      window.sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ drafts, batchId: draftBatch.current, mergedIds: [...mergedIds.current] }),
+      );
     } else {
       window.sessionStorage.removeItem(storageKey);
     }
-  }, [drafts, importId, failed, photoTotal, storageKey]);
+  }, [drafts, restored, storageKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !restored) return;
+    if (uploads.length > 0) {
+      window.localStorage.setItem(uploadsKey, JSON.stringify(uploads.map(({ key, name }) => ({ key, name }))));
+    } else {
+      window.localStorage.removeItem(uploadsKey);
+    }
+  }, [uploads, restored, uploadsKey]);
+
+  // Photos are read on the server. Whatever has been read since the last
+  // look is added to the approval list, also after the phone was locked.
+  const batchData = batch.data;
+  useEffect(() => {
+    if (!batchData || !restored) return;
+    if (batchData.batchId !== draftBatch.current) {
+      draftBatch.current = batchData.batchId;
+      mergedIds.current = new Set();
+      setDrafts(null);
+      setRemoveIds(new Set());
+      setKeepIds(new Set());
+    }
+    const fresh = batchData.photos.filter((photo) => photo.state === "read" && !mergedIds.current.has(photo.id));
+    if (fresh.length === 0) return;
+    for (const photo of fresh) mergedIds.current.add(photo.id);
+    // Rows are tagged with their screenshot: two rows from one screenshot
+    // are two players, and a repeat is only merged when the numbers agree.
+    setDrafts((current) =>
+      fresh.reduce<Draft[]>(
+        (list, photo) =>
+          mergeImportRows<Draft>(
+            list,
+            (photo.players as Draft[]).map((player) => ({ ...player, shots: [photo.path] })),
+          ),
+        current ?? [],
+      ),
+    );
+    void queryClient.invalidateQueries({ queryKey: ["imports", id] });
+  }, [batchData, restored, queryClient, id]);
+
+  // Safety net while the page is open: a photo the background reader has not
+  // picked up is read from here. The server lets only one reader claim it.
+  const clientRead = batchData?.clientRead ?? null;
+  useEffect(() => {
+    if (!clientRead || clientReading.current) return;
+    clientReading.current = true;
+    void readNow({ data: { importId: clientRead } })
+      .catch(() => undefined)
+      .finally(() => {
+        clientReading.current = false;
+        void queryClient.invalidateQueries({ queryKey: batchKey });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientRead, batchData]);
 
   /**
-   * Uploads and reads the given photos. A photo that fails stays in the unread
-   * list with "Try again"; nothing can be saved while that list has entries.
+   * Uploads every chosen photo and queues it for reading on the server. A
+   * photo whose upload fails stays in the list with "Try again".
    */
-  const readPhotos = async (jobs: UnreadPhoto[], keepUnread: UnreadPhoto[]) => {
-    if (jobs.length === 0 || !activeSeason) return;
+  const runUploads = async () => {
+    if (uploadRunning.current || !activeSeason) return;
+    uploadRunning.current = true;
     setUploading(true);
-    setProgress({ done: 0, total: jobs.length });
-    let collected: Draft[] = drafts ?? [];
-    let lastImportId = importId;
-    const unread: UnreadPhoto[] = [...keepUnread];
-    // Keep the screen awake: when the phone locks or the app is left, the
-    // photo being read is cut off.
+    // Keep the screen awake while the photos leave the phone; reading
+    // afterwards does not need the phone.
     let wakeLock: { release: () => Promise<void> } | null = null;
     try {
       if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
     } catch {
       wakeLock = null;
     }
-
+    const tried = new Set<string>();
     try {
       const { data: session } = await supabase.auth.getUser();
       const userId = session.user?.id;
       if (!userId) throw new Error("You are not logged in.");
+      const current = await queryClient.fetchQuery({ ...importBatchQuery(id), staleTime: 0 });
+      const batchId = current.batchId ?? newBatchId.current ?? crypto.randomUUID();
+      newBatchId.current = batchId;
 
-      for (const [index, job] of jobs.entries()) {
-        let path = job.path;
+      for (;;) {
+        const job = uploadsRef.current.find(
+          (entry) => !entry.lost && !tried.has(entry.key) && pendingFiles.current.has(entry.key),
+        );
+        if (!job) break;
+        tried.add(job.key);
+        const file = pendingFiles.current.get(job.key);
+        if (!file) continue;
         try {
-          if (!path) {
-            const file = pendingFiles.current.get(job.key);
-            if (!file) throw new Error("Choose this photo again.");
-            const extension = file.name.split(".").pop() ?? "png";
-            const target = `${userId}/${id}/${Date.now()}-${index}.${extension}`;
-            const { error: uploadError } = await supabase.storage
-              .from("career-screenshots")
-              .upload(target, file, { contentType: file.type, upsert: false });
-            if (uploadError) throw new Error(uploadError.message);
-            path = target;
-          }
-
-          const result = await analyze({
-            data: { careerId: id, seasonId: activeSeason.id, storagePath: path, mimeType: job.mimeType },
+          const path = `${userId}/${id}/${batchId}/${job.key}.${EXTENSIONS[job.mimeType] ?? "jpg"}`;
+          const { error: uploadError } = await supabase.storage
+            .from("career-screenshots")
+            .upload(path, file, { contentType: job.mimeType, upsert: false });
+          // "Already exists" means an earlier, interrupted try did get the file there.
+          if (uploadError && !/exists|duplicate/i.test(uploadError.message)) throw new Error(uploadError.message);
+          await queuePhotos({
+            data: {
+              careerId: id,
+              seasonId: activeSeason.id,
+              batchId,
+              photos: [{ path, name: job.name, mimeType: job.mimeType }],
+            },
           });
-          lastImportId = result.importId;
           pendingFiles.current.delete(job.key);
-          // Rows are tagged with their screenshot: two rows from one screenshot
-          // are two players, and a repeat is only merged when the numbers agree.
-          const shot = path;
-          collected = mergeImportRows<Draft>(
-            collected,
-            (result.players as Draft[]).map((player) => ({ ...player, shots: [shot] })),
-          );
-          setDrafts(collected);
-          if (result.players.length === 0) {
-            unread.push({ ...job, path, error: "No players were found in this photo." });
-          }
+          setUploads((list) => list.filter((entry) => entry.key !== job.key));
+          void queryClient.invalidateQueries({ queryKey: batchKey });
         } catch (error) {
-          unread.push({ ...job, path, error: readableError(error) });
-        } finally {
-          setProgress({ done: index + 1, total: jobs.length });
-          setFailed([...unread, ...jobs.slice(index + 1)]);
+          const message = readableError(error);
+          setUploads((list) => list.map((entry) => (entry.key === job.key ? { ...entry, error: message } : entry)));
         }
       }
-
-      setImportId(lastImportId);
-      setFailed(unread);
-      const message = unreadPhotosMessage(unread.length, photoTotalRef.current);
-      if (message) toast.error(`${message}. Try again before saving.`);
-      else if (collected.length > 0) toast.success(`${collected.length} players in the list. Review them and save.`);
-      void imports.refetch();
     } catch (error) {
-      setFailed([...unread, ...jobs.filter((job) => !unread.some((entry) => entry.key === job.key))]);
-      toast.error(error instanceof Error ? error.message : "Analysis failed.");
+      const message = readableError(error);
+      setUploads((list) => list.map((entry) => (entry.lost || entry.error ? entry : { ...entry, error: message })));
     } finally {
       void wakeLock?.release().catch(() => undefined);
+      uploadRunning.current = false;
       setUploading(false);
-      setProgress(null);
       if (fileRef.current) fileRef.current.value = "";
+      void queryClient.invalidateQueries({ queryKey: batchKey });
+      const left = uploadsRef.current.filter((entry) => entry.error && !entry.lost).length;
+      if (left > 0) toast.error(`${left} ${left === 1 ? "photo was" : "photos were"} not uploaded. Try again.`);
     }
   };
 
-  const handleFiles = async (fileList: FileList | null) => {
-    const files = Array.from(fileList ?? []);
+  const resumeUploads = () => {
+    setUploads((list) => list.map((entry) => (entry.lost ? entry : { ...entry, error: "" })));
+    void runUploads();
+  };
+
+  // An upload cut off by a locked phone or a lost connection resumes by
+  // itself when the page is back and online.
+  useEffect(() => {
+    const resume = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const waiting = uploadsRef.current.some((entry) => entry.error && !entry.lost);
+      if (!waiting || uploadRunning.current || autoResumes.current >= 3) return;
+      autoResumes.current += 1;
+      resumeUploads();
+    };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSeason?.id]);
+
+  const handleFiles = (fileList: FileList | null) => {
+    const files = Array.from(fileList ?? []).filter((file) => EXTENSIONS[file.type]);
+    if ((fileList?.length ?? 0) > 0 && files.length === 0) {
+      toast.error("Use PNG, JPG or WebP images.");
+      return;
+    }
     if (files.length === 0 || !activeSeason) return;
 
     const selected = files.slice(0, MAX_FILES);
     if (files.length > MAX_FILES) {
-      toast.error(`You can analyse ${MAX_FILES} screenshots at a time — the first ${MAX_FILES} will be used.`);
+      toast.error(`You can add ${MAX_FILES} photos at a time — the first ${MAX_FILES} will be used.`);
     }
     const stamp = Date.now();
-    const jobs: UnreadPhoto[] = selected.map((file, index) => {
+    const jobs: LocalUpload[] = selected.map((file, index) => {
       const key = `${stamp}-${index}`;
       pendingFiles.current.set(key, file);
-      return { key, name: file.name, path: null, mimeType: file.type || "image/png", error: "" };
+      return { key, name: file.name, mimeType: file.type, error: "" };
     });
-    photoTotalRef.current = photoTotal + jobs.length;
-    setPhotoTotal(photoTotalRef.current);
-    await readPhotos(jobs, failed);
+    autoResumes.current = 0;
+    // Choosing photos again replaces the ones that were lost with the page.
+    setUploads((list) => [...list.filter((entry) => !entry.lost), ...jobs]);
+    void runUploads();
   };
 
-  const retryUnread = () => void readPhotos(failed, []);
+  const retryMutation = useMutation({
+    mutationFn: (ids: string[]) => retryPhotos({ data: { ids } }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: batchKey });
+      void queryClient.invalidateQueries({ queryKey: ["imports", id] });
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const retryUnread = () => {
+    if (serverFailed.length > 0) retryMutation.mutate(serverFailed.map((photo) => photo.id));
+    if (uploads.some((entry) => entry.error && !entry.lost)) resumeUploads();
+    // The files of lost photos are gone: ask for them again.
+    if (uploads.some((entry) => entry.lost)) fileRef.current?.click();
+  };
+
+  const skipMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (ids.length > 0 && batchData?.batchId) {
+        await closePhotos({ data: { careerId: id, batchId: batchData.batchId, outcome: "discarded", ids } });
+      }
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: batchKey }),
+    onError: (error) => toast.error(error.message),
+  });
 
   const skipUnread = () => {
-    for (const entry of failed) pendingFiles.current.delete(entry.key);
-    photoTotalRef.current = Math.max(0, photoTotal - failed.length);
-    setPhotoTotal(photoTotalRef.current);
-    setFailed([]);
+    for (const entry of uploads) if (entry.error || entry.lost) pendingFiles.current.delete(entry.key);
+    setUploads((list) => list.filter((entry) => !entry.error && !entry.lost));
+    skipMutation.mutate(serverFailed.map((photo) => photo.id));
   };
 
-  const clearReview = () => {
+  /** Ends this round of photos: after Save ("approved") or Cancel ("discarded"). */
+  const closeReview = async (outcome: "approved" | "discarded") => {
+    const batchId = draftBatch.current ?? batchData?.batchId ?? null;
     pendingFiles.current.clear();
-    photoTotalRef.current = 0;
+    setUploads(() => []);
+    newBatchId.current = null;
     setDrafts(null);
-    setImportId(null);
-    setFailed([]);
-    setPhotoTotal(0);
     setRemoveIds(new Set());
     setKeepIds(new Set());
+    if (batchId) {
+      try {
+        await closePhotos({ data: { careerId: id, batchId, outcome } });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not close this import.");
+      }
+    }
+    void queryClient.invalidateQueries({ queryKey: batchKey });
+    void queryClient.invalidateQueries({ queryKey: ["imports", id] });
   };
+
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!activeSeason || !drafts) throw new Error("No data to save.");
-      if (failed.length > 0) throw new Error(`${unreadWarning ?? "A photo could not be read"}. Try again before saving.`);
+      if (failedCount > 0) throw new Error(`${unreadWarning ?? "A photo could not be read"}. Try again before saving.`);
+      if (busy || uploads.length > 0) throw new Error("Wait until every photo is read.");
       if (needChoice > 0) throw new Error("Choose a player for the marked rows before saving.");
       let squadResult = { created: 0, updated: 0, removed: 0 };
       const removePlayerIds = missingPlayers.filter((p) => removeIds.has(p.id)).map((p) => p.id);
@@ -383,7 +528,7 @@ function ImportPage() {
           data: {
             careerId: id,
             seasonId: activeSeason.id,
-            importId,
+            importId: null,
             removePlayerIds,
             players: squadDrafts.map(
               ({
@@ -432,7 +577,7 @@ function ImportPage() {
       void queryClient.invalidateQueries({ queryKey: ["youth", id] });
       const squadTotal = result.squad.created + result.squad.updated;
       const youthTotal = result.youth.created + result.youth.updated;
-      clearReview();
+      void closeReview("approved");
       if (result.squad.removed > 0) toast.success(`${result.squad.removed} players removed from the squad.`);
       toast.success(
         `Squad: ${result.squad.created} new, ${result.squad.updated} updated · Academy: ${result.youth.created} new, ${result.youth.updated} updated.`,
@@ -484,7 +629,7 @@ function ImportPage() {
     "A screenshot or a photo of the TV both work",
     "Upload several images to cover the whole squad",
   ];
-  const saveBlocked = saveMutation.isPending || needChoice > 0 || failed.length > 0 || uploading;
+  const saveBlocked = saveMutation.isPending || needChoice > 0 || !allPhotosIn;
 
   return (
     <div className={`space-y-6 text-ov-text ${drafts && drafts.length > 0 ? "pb-24" : ""}`}>
@@ -492,6 +637,24 @@ function ImportPage() {
         <h1 className="font-tight text-[32px] font-bold leading-tight tracking-[-0.03em]">Import</h1>
         <p className="mt-1 text-sm text-ov-muted">Upload squad screenshots to create a new snapshot</p>
       </div>
+
+      {busy && (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-ov-border bg-ov-card px-5 py-4">
+          <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-ov-accent" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
+              {uploading
+                ? `Uploading photos · ${serverPhotos.length} of ${photoTotal} sent`
+                : `Reading photos · ${readCount} of ${photoTotal} done`}
+            </p>
+            <p className="mt-1 text-xs text-ov-muted">
+              {uploading
+                ? "Keep the app open until all photos are sent. Reading then continues on its own."
+                : "You can lock your phone or leave the app. Reading continues, and the result will be waiting here."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {unreadWarning && !uploading && (
         <div
@@ -501,23 +664,31 @@ function ImportPage() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-amber-400">{unreadWarning}</p>
             <ul className="mt-1 space-y-0.5 text-xs text-ov-muted">
-              {failed.map((entry) => (
-                <li key={entry.key} className="truncate">
-                  {entry.name}
-                  {entry.error ? ` — ${entry.error}` : ""}
-                </li>
-              ))}
+              {[...serverFailed.map((photo) => ({ key: photo.id, name: photo.name, error: photo.error ?? "" })), ...localFailed].map(
+                (entry) => (
+                  <li key={entry.key} className="truncate">
+                    {entry.name}
+                    {entry.error ? ` — ${entry.error}` : ""}
+                  </li>
+                ),
+              )}
             </ul>
             <p className="mt-1 text-xs text-ov-muted">Nothing can be saved until every photo is read or skipped.</p>
           </div>
           <div className="flex gap-2">
-            <button type="button" className={`${PRIMARY} min-h-11`} onClick={retryUnread}>
+            <button
+              type="button"
+              className={`${PRIMARY} min-h-11`}
+              disabled={retryMutation.isPending}
+              onClick={retryUnread}
+            >
               Try again
             </button>
             <button
               type="button"
               className={`${OUTLINE} min-h-11`}
               aria-label="Skip the unread photos"
+              disabled={skipMutation.isPending}
               onClick={skipUnread}
             >
               Skip
@@ -539,7 +710,7 @@ function ImportPage() {
               multiple
               accept="image/png,image/jpeg,image/webp"
               className="hidden"
-              onChange={(event) => void handleFiles(event.target.files)}
+              onChange={(event) => handleFiles(event.target.files)}
             />
             <div
               role="button"
@@ -557,7 +728,7 @@ function ImportPage() {
               onDrop={(event) => {
                 event.preventDefault();
                 setDragActive(false);
-                if (!uploading) void handleFiles(event.dataTransfer.files);
+                if (!uploading) handleFiles(event.dataTransfer.files);
               }}
               className={`mt-4 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition ${
                 uploading
@@ -571,8 +742,14 @@ function ImportPage() {
                 <UploadCloud className="h-5 w-5 text-ov-accent" />
               </span>
               <div>
-                <p className="font-tight text-sm font-semibold">Drop squad screenshots here</p>
-                <p className="mt-1 text-xs text-ov-muted">PNG or JPG · several images for a full squad</p>
+                <p className="font-tight text-sm font-semibold">
+                  <span className="touch-only">Add squad photos</span>
+                  <span className="pointer-only">Drop squad screenshots here</span>
+                </p>
+                <p className="mt-1 text-xs text-ov-muted">
+                  <span className="touch-only">Choose several photos at once for a full squad</span>
+                  <span className="pointer-only">PNG or JPG · several images for a full squad</span>
+                </p>
               </div>
               <button
                 type="button"
@@ -586,24 +763,21 @@ function ImportPage() {
                 {uploading ? (
                   <>
                     <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
-                    Analysing…
+                    Uploading…
                   </>
                 ) : (
-                  "Choose files"
+                  <>
+                    <span className="touch-only">Choose from photos</span>
+                    <span className="pointer-only">Choose files</span>
+                  </>
                 )}
               </button>
-              {uploading && progress && (
-                <p className="max-w-sm text-xs text-ov-muted">
-                  Analysing image {Math.min(progress.done + 1, progress.total)} of {progress.total} —
-                  this can take a minute per image.
-                </p>
-              )}
             </div>
             <p className="mt-4 text-xs text-ov-muted">
               Use the squad screen in FC 26: the Status tab shows OVR and squad role, the Finance
               tab shows value, wage and contract. Up to {MAX_FILES} screenshots or TV photos at a
-              time — the two tabs are merged per player into one approval list. Keep this page
-              open until every photo is read.
+              time — the two tabs are merged per player into one approval list. Once the photos
+              are uploaded you can lock your phone: they are read in the background.
             </p>
             {hasExistingSquad && (
               <p className="mt-2 text-xs text-ov-muted">
@@ -751,7 +925,7 @@ function ImportPage() {
               <button
                 type="button"
                 className="inline-flex h-9 items-center rounded-[10px] px-3 text-sm font-medium text-ov-muted hover:text-ov-text"
-                onClick={clearReview}
+                onClick={() => void closeReview("discarded")}
               >
                 Cancel
               </button>
@@ -1049,25 +1223,35 @@ function ImportPage() {
             Previous uploads
           </h2>
           <ul className="divide-y divide-ov-line">
-            {imports.data.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
-              >
-                <span className="text-ov-muted">
-                  {new Date(row.created_at).toLocaleString("en-GB")}
-                </span>
-                <span>
-                  {row.status === "approved"
-                    ? `Saved · ${row.player_count ?? 0} players`
-                    : row.status === "failed"
-                      ? `Failed · ${row.error_message ?? "unknown error"}`
-                      : row.status === "processing"
-                        ? "Interrupted · photo was not read"
-                        : `${row.status} · ${row.player_count ?? 0} players`}
-                </span>
-              </li>
-            ))}
+            {imports.data.map((row) => {
+              const failedRow = photoState(row, Date.now()) === "failed" && row.status !== "discarded";
+              return (
+                <li
+                  key={row.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-sm"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate">{importStatusLabel(row, Date.now())}</span>
+                    <span className="block truncate text-xs text-ov-muted">
+                      {new Date(row.created_at).toLocaleString("en-GB")}
+                      {row.file_name ? ` · ${row.file_name}` : ""}
+                    </span>
+                  </span>
+                  {failedRow && !batchData?.batchId ? (
+                    <button
+                      type="button"
+                      className={`${OUTLINE} min-h-11 shrink-0`}
+                      disabled={retryMutation.isPending}
+                      onClick={() => retryMutation.mutate([row.id])}
+                    >
+                      Try again
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -1075,12 +1259,14 @@ function ImportPage() {
       {drafts && drafts.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ov-border bg-ov-card/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] backdrop-blur">
           <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
-            <span className={`text-sm ${needChoice > 0 || failed.length > 0 ? "text-amber-400" : "text-ov-muted"}`}>
+            <span className={`text-sm ${needChoice > 0 || failedCount > 0 ? "text-amber-400" : "text-ov-muted"}`}>
               {unreadWarning
                 ? `${unreadWarning} — try again to save`
                 : needChoice > 0
                 ? `Choose a player for ${needChoice} ${needChoice === 1 ? "row" : "rows"} to save`
-                : `${squadDrafts.length} to the squad · ${youthDrafts.length} to the academy — not saved yet`}
+                : busy
+                  ? "Reading the remaining photos…"
+                  : `${squadDrafts.length} to the squad · ${youthDrafts.length} to the academy — not saved yet`}
             </span>
             <button
               type="button"

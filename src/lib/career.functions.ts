@@ -467,7 +467,7 @@ export const savePlayers = createServerFn({ method: "POST" })
           wage: keep(input.wage, previous?.wage),
           contract_until: keep(input.contract_until, previous?.contract_until),
           form: keep(input.form, previous?.form),
-          stats: { ...previousStats, ...(input.stats ?? {}) } as Json,
+          stats: { ...previousStats, ...(input.stats ?? {}) } as NonNullable<Json>,
         },
         { onConflict: "player_id,season_id" },
       );
@@ -492,7 +492,7 @@ export const savePlayers = createServerFn({ method: "POST" })
         if (cleaned.length === entries.length) continue;
         await supabase
           .from("tactics")
-          .update({ lineup: Object.fromEntries(cleaned) as Json })
+          .update({ lineup: Object.fromEntries(cleaned) as NonNullable<Json> })
           .eq("id", tactic.id);
       }
       const { error: removeError } = await supabase
@@ -557,7 +557,7 @@ export const updatePlayer = createServerFn({ method: "POST" })
         contract_until: values.contract_until ?? null,
         form: values.form ?? null,
         // Left out when not sent, so the stored loan mark and squad role survive an edit.
-        ...(values.stats ? { stats: values.stats as Json } : {}),
+        ...(values.stats ? { stats: values.stats as NonNullable<Json> } : {}),
       },
       { onConflict: "player_id,season_id" },
     );
@@ -612,7 +612,7 @@ export const sellPlayer = createServerFn({ method: "POST" })
       if (cleaned.length === entries.length) continue;
       await supabase
         .from("tactics")
-        .update({ lineup: Object.fromEntries(cleaned) as Json })
+        .update({ lineup: Object.fromEntries(cleaned) as NonNullable<Json> })
         .eq("id", tactic.id);
     }
 

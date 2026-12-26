@@ -26,6 +26,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           club: string
           created_at?: string
@@ -62,16 +63,17 @@ export type Database = {
         Row: {
           career_id: string | null
           challenge_id: string
-          completions: Json
+          completions: NonNullable<Json>
           penalty_count: number
           started_at: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           career_id?: string | null
           challenge_id: string
-          completions?: Json
+          completions?: NonNullable<Json>
           penalty_count?: number
           started_at?: string
           updated_at?: string
@@ -80,7 +82,7 @@ export type Database = {
         Update: {
           career_id?: string | null
           challenge_id?: string
-          completions?: Json
+          completions?: NonNullable<Json>
           penalty_count?: number
           started_at?: string
           updated_at?: string
@@ -109,6 +111,7 @@ export type Database = {
           storage_paths: string[]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_response?: Json | null
           challenge_id: string
@@ -175,6 +178,7 @@ export type Database = {
           weak_foot: number | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           club_name?: string | null
@@ -253,11 +257,12 @@ export type Database = {
           position: string | null
           potential: number | null
           season_id: string
-          stats: Json
+          stats: NonNullable<Json>
           updated_at: string
           user_id: string
           wage: number | null
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           career_id: string
@@ -271,7 +276,7 @@ export type Database = {
           position?: string | null
           potential?: number | null
           season_id: string
-          stats?: Json
+          stats?: NonNullable<Json>
           updated_at?: string
           user_id: string
           wage?: number | null
@@ -289,7 +294,7 @@ export type Database = {
           position?: string | null
           potential?: number | null
           season_id?: string
-          stats?: Json
+          stats?: NonNullable<Json>
           updated_at?: string
           user_id?: string
           wage?: number | null
@@ -333,6 +338,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           career_id: string
           created_at?: string
@@ -385,6 +391,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -399,41 +406,87 @@ export type Database = {
         }
         Relationships: []
       }
+      screenshot_import_jobs: {
+        Row: {
+          dispatched_at: string | null
+          import_id: string
+          token: string
+          worker_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          dispatched_at?: string | null
+          import_id: string
+          token?: string
+          worker_url?: string | null
+        }
+        Update: {
+          dispatched_at?: string | null
+          import_id?: string
+          token?: string
+          worker_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "screenshot_import_jobs_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: true
+            referencedRelation: "screenshot_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       screenshot_imports: {
         Row: {
+          attempts: number
+          batch_id: string | null
           career_id: string
           created_at: string
           error_message: string | null
+          file_name: string | null
           id: string
+          mime_type: string | null
           player_count: number | null
           raw_result: Json | null
           season_id: string | null
+          started_at: string | null
           status: string
           storage_path: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
+          attempts?: number
+          batch_id?: string | null
           career_id: string
           created_at?: string
           error_message?: string | null
+          file_name?: string | null
           id?: string
+          mime_type?: string | null
           player_count?: number | null
           raw_result?: Json | null
           season_id?: string | null
+          started_at?: string | null
           status?: string
           storage_path: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          attempts?: number
+          batch_id?: string | null
           career_id?: string
           created_at?: string
           error_message?: string | null
+          file_name?: string | null
           id?: string
+          mime_type?: string | null
           player_count?: number | null
           raw_result?: Json | null
           season_id?: string | null
+          started_at?: string | null
           status?: string
           storage_path?: string
           updated_at?: string
@@ -466,6 +519,7 @@ export type Database = {
           sort_order: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           career_id: string
           created_at?: string
@@ -500,24 +554,25 @@ export type Database = {
           created_at: string
           formation: string
           id: string
-          lineup: Json
+          lineup: NonNullable<Json>
           name: string
           notes: string | null
           season_id: string | null
-          settings: Json
+          settings: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           career_id: string
           created_at?: string
           formation?: string
           id?: string
-          lineup?: Json
+          lineup?: NonNullable<Json>
           name?: string
           notes?: string | null
           season_id?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -526,11 +581,11 @@ export type Database = {
           created_at?: string
           formation?: string
           id?: string
-          lineup?: Json
+          lineup?: NonNullable<Json>
           name?: string
           notes?: string | null
           season_id?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -563,6 +618,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           career_id: string
           created_at?: string
@@ -618,6 +674,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           career_id: string
@@ -674,8 +731,51 @@ export type Database = {
         }
         Returns: undefined
       }
+      claim_screenshot_import: {
+        Args: { p_import_id: string; p_token?: string }
+        Returns: {
+          attempts: number
+          batch_id: string | null
+          career_id: string
+          created_at: string
+          error_message: string | null
+          file_name: string | null
+          id: string
+          mime_type: string | null
+          player_count: number | null
+          raw_result: Json | null
+          season_id: string | null
+          started_at: string | null
+          status: string
+          storage_path: string
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "screenshot_imports"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dispatch_screenshot_imports: {
+        Args: { p_career_id: string }
+        Returns: undefined
+      }
+      enqueue_screenshot_imports: {
+        Args: {
+          p_batch_id: string
+          p_career_id: string
+          p_mimes: string[]
+          p_names: string[]
+          p_origin: string
+          p_paths: string[]
+          p_season_id: string
+        }
+        Returns: string[]
+      }
       fc_league_names: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           league_level: number
           league_name: string
@@ -684,6 +784,14 @@ export type Database = {
       fix_mojibake: { Args: { t: string }; Returns: string }
       reserve_challenge_verification: {
         Args: { p_challenge_id: string; p_goal_id: string; p_paths: string[] }
+        Returns: string
+      }
+      retry_screenshot_imports: {
+        Args: { p_ids: string[]; p_origin: string }
+        Returns: string
+      }
+      screenshot_import_worker_url: {
+        Args: { p_origin: string }
         Returns: string
       }
     }

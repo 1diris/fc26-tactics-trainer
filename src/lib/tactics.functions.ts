@@ -71,8 +71,8 @@ export const saveTactic = createServerFn({ method: "POST" })
       user_id: userId,
       name,
       formation: data.formation,
-      lineup: data.lineup as unknown as Json,
-      settings: { ...data.settings, roles: data.roles ?? {} } as unknown as Json,
+      lineup: data.lineup as unknown as NonNullable<Json>,
+      settings: { ...data.settings, roles: data.roles ?? {} } as unknown as NonNullable<Json>,
       notes: data.notes ?? null,
     };
 

@@ -20,6 +20,7 @@ import { Route as AuthenticatedChallengesIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedChallengesChallengeIdRouteImport } from './routes/_authenticated/challenges.$challengeId'
 import { Route as AuthenticatedKarriererIndexRouteImport } from './routes/_authenticated/karrierer.index'
 import { Route as AuthenticatedKarriererIdRouteImport } from './routes/_authenticated/karrierer.$id'
+import { Route as ApiPublicImportWorkerRouteImport } from './routes/api/public/import-worker'
 import { Route as ApiPublicPlayerFaceRouteImport } from './routes/api/public/player-face'
 import { Route as AuthenticatedKarriererIdIndexRouteImport } from './routes/_authenticated/karrierer.$id.index'
 import { Route as AuthenticatedKarriererIdAkademiRouteImport } from './routes/_authenticated/karrierer.$id.akademi'
@@ -87,6 +88,11 @@ const AuthenticatedKarriererIdRoute =
     path: '/karrierer/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicImportWorkerRoute = ApiPublicImportWorkerRouteImport.update({
+  id: '/api/public/import-worker',
+  path: '/api/public/import-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPlayerFaceRoute = ApiPublicPlayerFaceRouteImport.update({
   id: '/api/public/player-face',
   path: '/api/public/player-face',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/challenges/$challengeId': typeof AuthenticatedChallengesChallengeIdRoute
   '/karrierer/$id': typeof AuthenticatedKarriererIdRouteWithChildren
+  '/api/public/import-worker': typeof ApiPublicImportWorkerRoute
   '/api/public/player-face': typeof ApiPublicPlayerFaceRoute
   '/challenges/': typeof AuthenticatedChallengesIndexRoute
   '/karrierer/': typeof AuthenticatedKarriererIndexRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/challenges/$challengeId': typeof AuthenticatedChallengesChallengeIdRoute
+  '/api/public/import-worker': typeof ApiPublicImportWorkerRoute
   '/api/public/player-face': typeof ApiPublicPlayerFaceRoute
   '/challenges': typeof AuthenticatedChallengesIndexRoute
   '/karrierer': typeof AuthenticatedKarriererIndexRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authenticated/challenges/$challengeId': typeof AuthenticatedChallengesChallengeIdRoute
   '/_authenticated/karrierer/$id': typeof AuthenticatedKarriererIdRouteWithChildren
+  '/api/public/import-worker': typeof ApiPublicImportWorkerRoute
   '/api/public/player-face': typeof ApiPublicPlayerFaceRoute
   '/_authenticated/challenges/': typeof AuthenticatedChallengesIndexRoute
   '/_authenticated/karrierer/': typeof AuthenticatedKarriererIndexRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/challenges/$challengeId'
     | '/karrierer/$id'
+    | '/api/public/import-worker'
     | '/api/public/player-face'
     | '/challenges/'
     | '/karrierer/'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/challenges/$challengeId'
+    | '/api/public/import-worker'
     | '/api/public/player-face'
     | '/challenges'
     | '/karrierer'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authenticated/challenges/$challengeId'
     | '/_authenticated/karrierer/$id'
+    | '/api/public/import-worker'
     | '/api/public/player-face'
     | '/_authenticated/challenges/'
     | '/_authenticated/karrierer/'
@@ -267,6 +279,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ApiPublicImportWorkerRoute: typeof ApiPublicImportWorkerRoute
   ApiPublicPlayerFaceRoute: typeof ApiPublicPlayerFaceRoute
 }
 
@@ -348,6 +361,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/karrierer/$id'
       preLoaderRoute: typeof AuthenticatedKarriererIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/import-worker': {
+      id: '/api/public/import-worker'
+      path: '/api/public/import-worker'
+      fullPath: '/api/public/import-worker'
+      preLoaderRoute: typeof ApiPublicImportWorkerRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/player-face': {
       id: '/api/public/player-face'
@@ -461,6 +481,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ApiPublicImportWorkerRoute: ApiPublicImportWorkerRoute,
   ApiPublicPlayerFaceRoute: ApiPublicPlayerFaceRoute,
 }
 export const routeTree = rootRouteImport

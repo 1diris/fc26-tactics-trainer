@@ -420,13 +420,16 @@
   transition: color 180ms ease, background-color 180ms ease;
 }
 
-.touch-pitch-hint {
+.touch-pitch-hint,
+.touch-only {
   display: none;
 }
 
 @media (hover: none), (pointer: coarse) {
-  .touch-pitch-hint { display: inline; }
-  .desktop-pitch-hint { display: none; }
+  .touch-pitch-hint,
+  .touch-only { display: inline; }
+  .desktop-pitch-hint,
+  .pointer-only { display: none; }
 }
 
 .overview-row:hover {

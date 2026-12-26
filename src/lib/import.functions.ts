@@ -1,111 +1,198 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { isValidScreenshot } from "./screenshot-rules";
-import type { Json } from "@/integrations/supabase/types";
+import { STALE_MESSAGE, STALE_MS, nextClientRead, photoState, type PhotoState } from "./import-batch";
+import type { ExtractedPlayer } from "./ai-extract.server";
 
-const BUCKET = "career-screenshots";
+/** The address the user is on; the database turns it into the reader's address. */
+function requestOrigin(): string {
+  const request = getRequest();
+  const url = new URL(request.url);
+  const host = request.headers.get("x-forwarded-host") ?? url.host;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return "none";
+  return `https://${host}`;
+}
+
+export type ImportPhoto = {
+  id: string;
+  name: string;
+  path: string;
+  state: PhotoState;
+  error: string | null;
+  players: ExtractedPlayer[];
+};
 
 /**
- * Downloads an uploaded screenshot, sends it to Lovable AI and returns the
- * extracted players for the user to review before anything is saved.
+ * Queues uploaded photos for reading on the server. Reading is started by the
+ * database, so it continues when the phone is locked or the app is closed.
  */
-export const analyzeScreenshot = createServerFn({ method: "POST" })
+export const queueImportPhotos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
         careerId: z.string().uuid(),
         seasonId: z.string().uuid(),
-        storagePath: z.string().min(1),
-        mimeType: z.string().min(3),
+        batchId: z.string().uuid(),
+        photos: z
+          .array(
+            z.object({
+              path: z.string().min(1).max(500),
+              name: z.string().max(200),
+              mimeType: z.string().min(3).max(100),
+            }),
+          )
+          .min(1)
+          .max(10),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { error } = await context.supabase.rpc("enqueue_screenshot_imports", {
+      p_career_id: data.careerId,
+      p_season_id: data.seasonId,
+      p_batch_id: data.batchId,
+      p_paths: data.photos.map((photo) => photo.path),
+      p_names: data.photos.map((photo) => photo.name),
+      p_mimes: data.photos.map((photo) => photo.mimeType),
+      p_origin: requestOrigin(),
+    });
+    if (error) throw new Error(error.message);
+    return { queued: data.photos.length };
+  });
 
-    // A reading that was cut off (the phone left the app) never reached its
-    // error handler and would otherwise stay "processing" for ever.
+/** The round of photos that is uploaded but not saved yet, with what was read so far. */
+export const getImportBatch = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const now = Date.now();
+    const cutoff = new Date(now - STALE_MS).toISOString();
+
+    // A photo "processing" for more than 10 minutes will not finish: mark it failed.
     await supabase
       .from("screenshot_imports")
-      .update({ status: "failed", error_message: "Connection lost before the photo was read." })
+      .update({ status: "failed", error_message: STALE_MESSAGE })
       .eq("career_id", data.careerId)
-      .eq("storage_path", data.storagePath)
-      .eq("status", "processing");
+      .eq("status", "processing")
+      .or(`started_at.lt.${cutoff},and(started_at.is.null,created_at.lt.${cutoff})`);
 
-    // Trying the same photo again reuses a finished reading instead of paying for a new one.
-    const { data: finished } = await supabase
+    const { data: latest, error: latestError } = await supabase
       .from("screenshot_imports")
-      .select("id, raw_result")
+      .select("batch_id")
       .eq("career_id", data.careerId)
-      .eq("storage_path", data.storagePath)
-      .eq("status", "extracted")
+      .not("batch_id", "is", null)
+      .not("status", "in", "(approved,discarded)")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (finished?.raw_result) {
-      const { playersFromRaw } = await import("./ai-extract.server");
-      const reused = playersFromRaw(finished.raw_result);
-      if (reused.length > 0) return { importId: finished.id, players: reused };
-    }
+    if (latestError) throw new Error(latestError.message);
+    const batchId = latest?.batch_id ?? null;
+    if (!batchId) return { batchId: null, photos: [] as ImportPhoto[], clientRead: null as string | null };
 
-    const { data: importRow, error: importError } = await supabase
+    const { data: rows, error } = await supabase
       .from("screenshot_imports")
-      .insert({
-        career_id: data.careerId,
-        season_id: data.seasonId,
-        user_id: userId,
-        storage_path: data.storagePath,
-        status: "processing",
+      .select("id, status, error_message, storage_path, file_name, raw_result, started_at, created_at, updated_at")
+      .eq("batch_id", batchId)
+      .neq("status", "discarded")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(60);
+    if (error) throw new Error(error.message);
+
+    const { playersFromRaw } = await import("./ai-extract.server");
+    const photos: ImportPhoto[] = (rows ?? []).map((row) => {
+      const state = photoState(row, now);
+      return {
+        id: row.id,
+        name: row.file_name ?? "Photo",
+        path: row.storage_path,
+        state,
+        error:
+          state === "failed"
+            ? row.status === "processing"
+              ? STALE_MESSAGE
+              : (row.error_message ?? "The photo could not be read.")
+            : null,
+        players: row.status === "extracted" ? playersFromRaw(row.raw_result) : [],
+      };
+    });
+    return {
+      batchId,
+      photos,
+      clientRead: nextClientRead(rows ?? [], now, requestOrigin() === "none"),
+    };
+  });
+
+/**
+ * Reads one queued photo while the page is open. Used when the background
+ * reader has not picked it up; the claim makes sure a photo is read only once.
+ */
+export const readImportNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ importId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: claimed, error } = await context.supabase.rpc("claim_screenshot_import", {
+      p_import_id: data.importId,
+    });
+    if (error) throw new Error(error.message);
+    const row = claimed?.[0];
+    if (!row) return { read: false };
+    const { readClaimedImport } = await import("./import-reader.server");
+    await readClaimedImport(context.supabase, row);
+    return { read: true };
+  });
+
+export const retryImports = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(40) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc("retry_screenshot_imports", {
+      p_ids: data.ids,
+      p_origin: requestOrigin(),
+    });
+    if (error) throw new Error(error.message);
+    return { retried: data.ids.length };
+  });
+
+/** Skips single photos, or closes the whole round after Save or Cancel. */
+export const closeImports = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        careerId: z.string().uuid(),
+        batchId: z.string().uuid(),
+        outcome: z.enum(["approved", "discarded"]),
+        ids: z.array(z.string().uuid()).max(60).optional(),
       })
-      .select("id")
-      .single();
-    if (importError || !importRow) {
-      throw new Error(importError?.message ?? "Could not create import.");
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const scope = () =>
+      supabase.from("screenshot_imports").update({ status: "discarded" }).eq("career_id", data.careerId).eq("batch_id", data.batchId);
+    if (data.ids) {
+      const { error } = await scope().in("id", data.ids);
+      if (error) throw new Error(error.message);
+      return { closed: true };
     }
-
-    try {
-      const { data: file, error: downloadError } = await supabase.storage
-        .from(BUCKET)
-        .download(data.storagePath);
-      if (downloadError || !file) {
-        throw new Error(downloadError?.message ?? "Could not download the uploaded image.");
-      }
-
-      if (!isValidScreenshot(file.type, file.size, 15 * 1024 * 1024)) {
-        throw new Error("Use a non-empty PNG, JPG or WebP image under 15 MB.");
-      }
-
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      let binary = "";
-      const chunkSize = 0x8000;
-      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-      }
-      const dataUrl = `data:${file.type};base64,${btoa(binary)}`;
-
-      const { extractPlayersFromImage } = await import("./ai-extract.server");
-      const { players, raw } = await extractPlayersFromImage(dataUrl);
-
-      await supabase
+    if (data.outcome === "approved") {
+      const { error } = await supabase
         .from("screenshot_imports")
-        .update({
-          status: players.length > 0 ? "extracted" : "empty",
-          raw_result: raw as Json,
-          player_count: players.length,
-        })
-        .eq("id", importRow.id);
-
-      return { importId: importRow.id, players };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error during analysis.";
-      await supabase
-        .from("screenshot_imports")
-        .update({ status: "failed", error_message: message })
-        .eq("id", importRow.id);
-      throw new Error(message);
+        .update({ status: "approved" })
+        .eq("career_id", data.careerId)
+        .eq("batch_id", data.batchId)
+        .eq("status", "extracted");
+      if (error) throw new Error(error.message);
     }
+    const { error } = await scope().not("status", "in", "(approved,discarded)");
+    if (error) throw new Error(error.message);
+    return { closed: true };
   });
 
 export const listImports = createServerFn({ method: "GET" })
@@ -114,7 +201,7 @@ export const listImports = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("screenshot_imports")
-      .select("id, status, player_count, error_message, created_at")
+      .select("id, status, player_count, error_message, created_at, started_at, file_name, batch_id")
       .eq("career_id", data.careerId)
       .order("created_at", { ascending: false })
       .limit(15);

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { listCareers, getCareerData, getPlayerHistory, listSeasonSummaries } from "./career.functions";
-import { listImports } from "./import.functions";
+import { getImportBatch, listImports } from "./import.functions";
 import { listYouthPlayers } from "./youth.functions";
 import {
   searchMarketPlayers,
@@ -51,6 +51,18 @@ export const importsQuery = (careerId: string) =>
     queryFn: () => listImports({ data: { careerId } }),
     staleTime: FRESH,
     gcTime: KEEP,
+  });
+
+/** The unsaved round of photos; polled while the server is still reading. */
+export const importBatchQuery = (careerId: string) =>
+  queryOptions({
+    queryKey: ["import-batch", careerId],
+    queryFn: () => getImportBatch({ data: { careerId } }),
+    staleTime: 0,
+    gcTime: KEEP,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.photos.some((photo) => photo.state === "reading") ? 3000 : false,
   });
 
 export const marketSearchQuery = (filters: MarketSearchInput) =>

@@ -1,4 +1,4 @@
-import { contractEndYear, squadRole } from "@/lib/import-photos";
+import { contractEndYear, contractSortValue, squadRole } from "@/lib/import-photos";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -111,7 +111,7 @@ function contractStatus(row: SquadRow, seasonLabel: string | null): ContractStat
   return { label: shown, tone: "muted" };
 }
 
-function sortValue(row: SquadRow, key: SortKey): string | number | null {
+function sortValue(row: SquadRow, key: SortKey, startYear: number | null): string | number | null {
   switch (key) {
     case "name":
       return row.player.name.toLowerCase();
@@ -120,7 +120,7 @@ function sortValue(row: SquadRow, key: SortKey): string | number | null {
     case "status":
       return row.fc ? 1 : 0;
     case "contract":
-      return contractYear(row.current?.contract_until);
+      return contractSortValue(row.current?.contract_until, startYear);
     case "potential":
       return row.potential;
     case "market_value":
@@ -263,8 +263,8 @@ function SquadPage() {
     });
 
     return filtered.sort((a, b) => {
-      const left = sortValue(a, sortKey);
-      const right = sortValue(b, sortKey);
+      const left = sortValue(a, sortKey, startYear);
+      const right = sortValue(b, sortKey, startYear);
       if (left === null && right === null) return 0;
       if (left === null) return 1;
       if (right === null) return -1;

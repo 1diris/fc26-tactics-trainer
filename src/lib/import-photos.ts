@@ -32,6 +32,23 @@ export function contractEndYear(value: string | null | undefined, startYear: num
   return startYear + (years ? Number(years[1]) : 0) + (months && Number(months[1]) > 0 ? 1 : 0);
 }
 
+/**
+ * Sort key for a contract: months left. "9m" (9) sorts before "1y 9m" (21).
+ * A plain year such as "2028" is placed by the season it ends in.
+ */
+export function contractSortValue(value: string | null | undefined, startYear: number | null): number | null {
+  if (!value) return null;
+  const absolute = value.match(/(19|20)\d{2}/);
+  if (absolute) {
+    const year = Number.parseInt(absolute[0], 10);
+    return startYear === null ? year * 12 : (year - startYear - 1) * 12 + 9;
+  }
+  const years = value.match(/(\d+)\s*y/i);
+  const months = value.match(/(\d+)\s*m/i);
+  if (!years && !months) return null;
+  return (years ? Number(years[1]) : 0) * 12 + (months ? Number(months[1]) : 0);
+}
+
 const SQUAD_ROLES: Record<string, string> = {
   nøglespiller: "Crucial",
   crucial: "Crucial",

@@ -235,3 +235,11 @@ export function lineupAverageAge(
   const ages = slots.map((slot) => rowById.get(lineup[slot.id] ?? "")?.current?.age);
   return roundAvg(ages);
 }
+
+/** Positions in the formation with nobody chosen, in pitch order. */
+export function emptyPositions(
+  slots: readonly { id: string; position: string }[],
+  lineup: Record<string, string | null | undefined>,
+): string[] {
+  return slots.filter((slot) => !lineup[slot.id]).map((slot) => slot.position);
+}

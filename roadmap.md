@@ -44,3 +44,10 @@
 - [x] Merge Status and Finance per player; warn when OVR is missing; accept TV photos; Danish positions.
 - [x] "Sold or still here?" for players not in the photos; "On loan" shown and excluded from lineup and needs.
 - [x] Verify the second import, iPhone layout and clean up the temporary career.
+
+## Import that survives a locked phone
+- [x] Upload first, read on the server in the background; resume or "Try again" for interrupted uploads.
+- [x] "Processing" for more than 10 minutes becomes Failed with "Try again".
+- [x] "Choose from photos" on touch; unknown POT as "–"; empty positions on Tactics; €1.07bn and €2.4m/wk; contract sorting.
+- [ ] Verify in a temporary career on desktop and iPhone, then delete it.
+- [ ] Broken names in the player database: 69 found, waiting for the user's go-ahead before changing data.

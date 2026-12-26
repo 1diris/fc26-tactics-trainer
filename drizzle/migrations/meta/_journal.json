@@ -50,6 +50,20 @@
       "when": 1795082465784,
       "tag": "0006_harden_challenge_verification_and_screenshots",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798278063828,
+      "tag": "0007_background_screenshot_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798278714091,
+      "tag": "0008_claim_checks_photo_owner",
+      "breakpoints": true
     }
   ]
 }
