@@ -80,3 +80,8 @@
 - [x] Test rules, private access, iPhone first and desktop.
 - [x] Starting budget: €80m.
 - [x] Starting European competition: UEFA Champions League.
+
+## Replacement CLASS OF 26
+- [x] Replace the private definition with four seasons and 50 points; retain the career link.
+- [x] Omit budget, show the five-match start and verify percentage ranks.
+- [x] Check iPhone first and desktop; keep squad and lineups unchanged.

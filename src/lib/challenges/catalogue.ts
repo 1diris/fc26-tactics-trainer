@@ -6,7 +6,7 @@ export type Rule = { id: string; title: string; description: string; type: strin
 export type Challenge = {
   id: string; title: string; subtitle: string; game: string; club: string; league: string;
   seasons: number; difficulty: string; tags: string[]; description: string;
-  startingPoint: { ovr: number; transferBudget: string; formation: string; europe?: string };
+  startingPoint: { ovr: number; transferBudget?: string; formation: string; europe?: string; starts?: string };
   screens: Record<string, { label: string; hint: string }>;
   metrics: Record<string, { screen: string; type: string; extract: string }>;
   rules: Rule[]; seasonGoals: { season: number; label: string; theme: string; goals: Goal[] }[];
@@ -37,6 +37,7 @@ export function score(challenge: Challenge, completions: Record<string, Completi
   return challenge.seasonGoals.flatMap((season) => season.goals).reduce((total, goal) => total + (completions[goal.id]?.completed ? goal.points : 0), 0) + penalties * (challenge.penalties.find((penalty) => penalty.id === "p3")?.points ?? 0);
 }
 export function currentRank(challenge: Challenge, points: number) {
+  if (challenge.private) return [...challenge.ranks].reverse().find(rank => points >= rank.min) ?? challenge.ranks[0];
   return challenge.ranks.find((rank) => points >= rank.min && (rank.max === null || points <= rank.max)) ?? challenge.ranks[0];
 }
 /** Presentation only: no completion, penalty or progress is changed. */
@@ -49,7 +50,8 @@ export function challengeStanding(challenge: Challenge, completions: Record<stri
     season.goals.some((goal) => completions[goal.id]?.completed)).map((season) => season.season));
   const available = challenge.seasonGoals.filter((season) => season.season <= playedThrough)
     .reduce((total, season) => total + season.goals.reduce((sum, goal) => sum + goal.points, 0), 0);
-  const rank = finishedThrough > 0 && available > 0 ? currentRank(challenge, Math.floor(points / available * challenge.maxPoints)) : undefined;
+  const relativePoints = points / available * challenge.maxPoints;
+  const rank = finishedThrough > 0 && available > 0 ? currentRank(challenge, challenge.private ? relativePoints : Math.floor(relativePoints)) : undefined;
   return { currentSeason, available, rank, label: rank?.title ?? `Season ${currentSeason} in progress` };
 }
 /** Format catalogue prose without modifying the supplied definition. */

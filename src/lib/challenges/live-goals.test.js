@@ -60,3 +60,19 @@ test("four manager rank bands are season-relative at 25, 50 and 75 percent", () 
   const c = { ...getChallenge("betis-manquepierda"), ranks: [{ min: 0, max: 15, title: "Sacked by Christmas" }, { min: 16, max: 31, title: "Steady hand" }, { min: 32, max: 47, title: "Old Trafford favourite" }, { min: 48, max: null, title: "Sir material" }] };
   for (const [points, title] of [[0,"Sacked by Christmas"],[2,"Sacked by Christmas"],[3,"Steady hand"],[6,"Old Trafford favourite"],[9,"Sir material"],[12,"Sir material"]]) expect(challengeStanding(c, {}, points, 2).rank.title).toBe(title);
 });
+test("50-point private challenges use exact percentage boundaries without rounding down", () => {
+  const c = { ...getChallenge("betis-manquepierda"), private: true, maxPoints: 50, ranks: [{ min: 0, max: 12.5, title: "Low" }, { min: 12.5, max: 25, title: "Steady" }, { min: 25, max: 37.5, title: "Favourite" }, { min: 37.5, max: null, title: "Top" }] };
+  for (const [points, title] of [[2,"Low"],[3,"Steady"],[5,"Steady"],[6,"Favourite"],[8,"Favourite"],[9,"Top"],[12,"Top"]]) expect(challengeStanding(c, {}, points, 2).rank.title).toBe(title);
+  expect(challengeStanding(c, {}, 0, 1).label).toBe("Season 1 in progress");
+});
+test("a private challenge can omit budget and show its mid-season start", () => {
+  const base = getChallenge("betis-manquepierda");
+  const c = parsePrivateChallenge({ ...base, startingPoint: { ovr: 84, formation: "4-2-1-3", starts: "Five matches into 26/27", europe: "UEFA Champions League" } });
+  expect(c.startingPoint.transferBudget).toBeUndefined();
+  expect(c.startingPoint.starts).toBe("Five matches into 26/27");
+});
+test("the replacement named-player target is 82 OVR and requires confirmation", () => {
+  const verify = { method: "career", metric: "player_ovr", playerName: "Academy prospect", operator: ">=", value: 82 };
+  expect(liveCareerGoal(verify, [player({ overall: 81 })]).reached).toBe(false);
+  expect(liveCareerGoal(verify, [player({ overall: 82 })]).reached).toBe(true);
+});

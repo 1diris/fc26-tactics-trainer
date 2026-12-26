@@ -50,7 +50,8 @@ function ChallengePage() {
   const objective = (item: { id: string; verify: import("@/lib/challenges/catalogue").Verify }, title: string, description?: string, goalPoints?: number, hard?: boolean) => <ChallengeObjective key={item.id} challenge={challenge} id={item.id} title={challengeMoneyText(title)} description={description ? challengeMoneyText(description) : undefined} points={goalPoints} hard={hard} verify={item.verify} live={data.liveGoals[item.id]} completion={completions[item.id]} history={data.history} busy={change.isPending || !data.progress} onToggle={(completed) => change.mutate({ action: "goal", goalId: item.id, completed })} onUpload={(files) => upload(item.id, files)} />;
   const facts: [string, string | number][] = [
     ["Starting OVR", challenge.startingPoint.ovr],
-    ["Transfer budget", challengeMoneyText(challenge.startingPoint.transferBudget)],
+    ...(challenge.startingPoint.transferBudget ? ([["Transfer budget", challengeMoneyText(challenge.startingPoint.transferBudget)]] as [string, string][]) : []),
+    ...(challenge.startingPoint.starts ? ([["Starts", challenge.startingPoint.starts]] as [string, string][]) : []),
     ["Formation", challenge.startingPoint.formation],
     ...(challenge.startingPoint.europe ? ([["Europe", challenge.startingPoint.europe]] as [string, string][]) : []),
     ["Seasons", challenge.seasons],
