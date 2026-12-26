@@ -100,7 +100,7 @@ function CareerOverview() {
           {topPlayers.map((row) => (
             <li key={row.player.id}>
               <Link to="/karrierer/$id/spiller/$playerId" params={{ id, playerId: row.player.id }} className={`${attentionClass} min-h-[72px]`}>
-                <span className="min-w-0"><span className="block truncate font-medium">{row.player.name}</span><span className="mt-1 block text-[13px] text-ov-muted">{row.position ?? "Position not set"}</span></span>
+                <span className="min-w-0"><span className="block truncate font-medium">{row.player.name}</span><span className="mt-1 block text-[13px] text-ov-muted">{row.position ?? "Position not set"}{row.onLoan ? " · On loan" : ""}</span></span>
                 <span className="flex shrink-0 items-baseline gap-2"><span className="text-xl font-normal tabular-nums">{row.current?.overall ?? "–"}</span><span className="text-[13px] text-ov-muted">OVR</span></span>
               </Link>
             </li>

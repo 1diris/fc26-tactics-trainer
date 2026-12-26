@@ -429,7 +429,8 @@ function TacticsPage() {
   // --- Depth chart + recommendation (derived, nothing stored) ---
   const depthRows = shape.slots.map((slot) => {
     const row = lineup[slot.id] ? rowById.get(lineup[slot.id]!) : undefined;
-    const backups = bench.filter((b) => positionFit(slot.position, b.position) !== "out").length;
+    // Loaned-out players are at another club and give no cover.
+    const backups = bench.filter((b) => !b.onLoan && positionFit(slot.position, b.position) !== "out").length;
     return { slot, row, ovr: row?.current?.overall ?? null, backups };
   });
   const topXiOvr = Math.max(0, ...depthRows.map((d) => d.ovr ?? 0));
@@ -859,7 +860,7 @@ function TacticsPage() {
                 >
                   <span className="min-w-0">
                     <span className="block truncate">{row.player.name}</span>
-                    <span className={`block ${LABEL}`}>{row.position ?? "Position not set"}</span>
+                    <span className={`block ${LABEL}`}>{row.position ?? "Position not set"}{row.onLoan ? " · On loan" : ""}</span>
                   </span>
                   <span className="shrink-0 tabular-nums">{row.current?.overall ?? "–"}</span>
                 </li>
@@ -1153,7 +1154,7 @@ function SlotPicker({
                     )}
                   </span>
                   <span className="block text-[13px] text-ov-muted">
-                    {row.position ?? "–"} ·{" "}
+                    {row.position ?? "–"}{row.onLoan ? " · On loan" : ""} ·{" "}
                     <span className={fit === "natural" ? "" : "text-ov-warn"}>
                       {fit === "natural" ? "natural" : fit === "ok" ? "ok" : "out of pos."}
                     </span>

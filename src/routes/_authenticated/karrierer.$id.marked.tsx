@@ -5,7 +5,7 @@ import React, { useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Loader2, Plus, Search, SlidersHorizontal, UserPlus } from "lucide-react";
 import { BudgetDialog } from "@/components/budget-dialog";
 import { WishlistCompare } from "@/components/wishlist-compare";
-import { isContractExpiring, seasonStartYear } from "@/lib/squad";
+import { availableRows, isContractExpiring, seasonStartYear } from "@/lib/squad";
 import { budgetFilter, excludeSquadPlayers } from "@/lib/transfer-suggestions";
 import { Input } from "@/components/ui/input";
 import {
@@ -218,7 +218,7 @@ function MarketPage() {
   /** Best overall currently in the squad per position (RM counts as RW, LM as LW). */
   const bestByPosition = useMemo(() => {
     const map = new Map<string, number>();
-    for (const row of squad) {
+    for (const row of availableRows(squad)) {
       const pos = needPosition(row.position);
       const ovr = row.current?.overall;
       if (!pos || ovr == null) continue;
@@ -232,8 +232,9 @@ function MarketPage() {
     () => analyseSquadNeeds(squad, activeSeasonLabel ? seasonStartYear(activeSeasonLabel) : null),
     [squad, activeSeasonLabel],
   );
-  const level = useMemo(() => clubLevel(squad), [squad]);
-  const squadAvgAge = useMemo(() => squadAge(squad), [squad]);
+  // Same players as the needs ranking: loaned-out players are left out.
+  const level = useMemo(() => clubLevel(availableRows(squad)), [squad]);
+  const squadAvgAge = useMemo(() => squadAge(availableRows(squad)), [squad]);
   const highNeeds = needs.filter((need) => need.priority === "high").length;
 
 

@@ -556,7 +556,8 @@ export const updatePlayer = createServerFn({ method: "POST" })
         wage: values.wage ?? null,
         contract_until: values.contract_until ?? null,
         form: values.form ?? null,
-        stats: (values.stats ?? {}) as Json,
+        // Left out when not sent, so the stored loan mark and squad role survive an edit.
+        ...(values.stats ? { stats: values.stats as Json } : {}),
       },
       { onConflict: "player_id,season_id" },
     );

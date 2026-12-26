@@ -1,4 +1,4 @@
-import { squadRole } from "@/lib/import-photos";
+import { contractEndYear, squadRole } from "@/lib/import-photos";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -99,13 +99,16 @@ function StatusBadge({ row, review }: { row: SquadRow; review?: string | undefin
 type ContractStatus = { label: string; tone: "danger" | "warn" | "muted" };
 
 function contractStatus(row: SquadRow, seasonLabel: string | null): ContractStatus | null {
-  const year = contractYear(row.current?.contract_until);
-  if (year === null) return null;
   const startYear = seasonLabel ? seasonStartYear(seasonLabel) : null;
-  if (startYear === null) return { label: String(year), tone: "muted" };
-  if (year <= startYear) return { label: `${year} · expiring`, tone: "danger" };
-  if (year <= startYear + 1) return { label: `${year} · soon`, tone: "warn" };
-  return { label: String(year), tone: "muted" };
+  const text = row.current?.contract_until ?? null;
+  // "9m" or "2y 9m" from the game is kept as written and placed by the season it ends in.
+  const year = contractYear(text) ?? contractEndYear(text, startYear);
+  if (year === null) return null;
+  const shown = contractYear(text) === null && text ? text : String(year);
+  if (startYear === null) return { label: shown, tone: "muted" };
+  if (year <= startYear) return { label: `${shown} · expiring`, tone: "danger" };
+  if (year <= startYear + 1) return { label: `${shown} · soon`, tone: "warn" };
+  return { label: shown, tone: "muted" };
 }
 
 function sortValue(row: SquadRow, key: SortKey): string | number | null {
@@ -568,7 +571,7 @@ function SquadPage() {
                   {g.rows.map((row) => {
                     const ovr = row.current?.overall ?? null;
                     const pot = row.potential;
-                    const year = contractYear(row.current?.contract_until);
+                    const year = contractEndYear(row.current?.contract_until, startYear);
                     const expiring = year !== null && startYear !== null && year <= startYear;
                     return (
                       <tr

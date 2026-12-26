@@ -119,3 +119,11 @@ describe("players on loan", () => {
     expect(all.naturalCount).toBe(2);
   });
 });
+
+describe("editing a player by hand", () => {
+  test("does not send stats, so the saved loan mark is left alone", async () => {
+    const source = await Bun.file(new URL("./career.functions.ts", import.meta.url)).text();
+    expect(source).not.toContain("stats: (values.stats ?? {})");
+    expect(source).toContain("...(values.stats ? { stats: values.stats as Json } : {})");
+  });
+});

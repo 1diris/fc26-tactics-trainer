@@ -1,3 +1,4 @@
+import { isOnLoan } from "@/lib/import-photos";
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -191,6 +192,7 @@ function PlayerPage() {
             {current?.position || player.primary_position
               ? ` · ${positionGroup(current?.position ?? player.primary_position)}`
               : ""}
+            {isOnLoan(current?.stats) ? " · On loan" : ""}
             {player.nationality ? ` · ${player.nationality}` : ""}
           </p>
         </div>
