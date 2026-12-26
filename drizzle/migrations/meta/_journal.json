@@ -141,6 +141,20 @@
       "when": 1798313509502,
       "tag": "0019_challenge_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798314465290,
+      "tag": "0020_token_penalty_removal",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798314633592,
+      "tag": "0021_explicit_token_penalty_function",
+      "breakpoints": true
     }
   ]
 }

@@ -92,4 +92,5 @@
 - [x] App fixes: squad needs follow the saved lineup position (each player once); new Challenges tagline.
 - [x] Step 2: event cards, tokens, player stories, secret badges, season summary and celebrations; tested with a temporary account at iPhone width.
 - [x] Needs follow the saved formation (filled slot = saved player, empty slot = best available registered player); goal text aligned with checkbox and points.
-- [ ] Owner to approve step 2 and its choices (how secret badges are earned, token spending, weaker-slot rating).
+- [x] Owner approved step 2, badge definitions and weaker-slot rating.
+- [x] Spend 2 tokens to automatically remove exactly one penalty; confirm cost, benefit and irreversibility; explicit Reset deletion warning; 241 tests passed and temporary-account browser checks at iPhone/desktop widths; test data removed.

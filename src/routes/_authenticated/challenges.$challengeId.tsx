@@ -244,7 +244,7 @@ function ChallengePage() {
 
           {hasGame && data.progress && (
             <>
-              <TokensSection challenge={challenge} extras={extras} busy={game.isPending} onSpend={(optionId) => game.mutate({ action: "spend", optionId })} />
+              <TokensSection challenge={challenge} extras={extras} penaltyCount={penaltyCount} busy={game.isPending} onSpend={(optionId) => game.mutate({ action: "spend", optionId })} />
               <StoriesSection challenge={challenge} extras={extras} busy={game.isPending} onStep={(storyId, done) => game.mutate({ action: "story", storyId, done })} />
               <BadgesSection challenge={challenge} extras={extras} secret={data.secret} />
             </>
@@ -325,7 +325,7 @@ function ChallengePage() {
           <section className="mt-6">
             {confirmReset ? (
               <>
-                <p className="text-[15px]">{hasGame ? "Reset all checkboxes, penalties, cards, tokens, stories and summaries?" : "Reset all checkboxes and penalties?"}</p>
+                <p className="text-[15px]">{hasGame ? "Reset challenge? All checkboxes and penalties are cleared. All drawn cards, tokens, stories and season summaries are deleted. This cannot be undone." : "Reset all checkboxes and penalties? This cannot be undone."}</p>
                 <p className="mt-1 text-[13px] text-ov-muted">Screenshot history and upload limits are retained.</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" className={`${quiet} border-ov-danger text-ov-danger`} disabled={change.isPending} onClick={() => change.mutate({ action: "reset" })}>

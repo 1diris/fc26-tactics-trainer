@@ -45,7 +45,7 @@ export function EventCard({ period, card, state, canDraw, left, busy, onDraw, on
   );
 }
 
-export function TokensSection({ challenge, extras, busy, onSpend }: { challenge: Challenge; extras: Extras; busy: boolean; onSpend: (optionId: string) => void }) {
+export function TokensSection({ challenge, extras, penaltyCount, busy, onSpend }: { challenge: Challenge; extras: Extras; penaltyCount: number; busy: boolean; onSpend: (optionId: string) => void }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const tokens = tokenCount(extras);
   const text = (id: string) => challenge.tokenCosts?.find((option) => option.id === id)?.text ?? id;
@@ -62,13 +62,14 @@ export function TokensSection({ challenge, extras, busy, onSpend }: { challenge:
                   <span className="block text-[15px]">{option.text}</span>
                   <span className="block text-[13px] text-ov-muted">{option.cost} token{option.cost === 1 ? "" : "s"}</span>
                 </span>
-                {confirm !== option.id && <button type="button" className={quiet} disabled={busy || tokens.balance < option.cost} onClick={() => setConfirm(option.id)}>Spend</button>}
+                {confirm !== option.id && <button type="button" className={quiet} disabled={busy || tokens.balance < option.cost || (option.id === "c26-t2" && penaltyCount === 0)} onClick={() => setConfirm(option.id)}>Spend</button>}
               </div>
+              {option.id === "c26-t2" && penaltyCount === 0 && <p className="mt-1 text-[13px] text-ov-muted">No penalties to remove.</p>}
               {confirm === option.id && (
                 <div className="mt-3">
-                  <p className="text-[15px]">Spend {option.cost} token{option.cost === 1 ? "" : "s"}? This cannot be undone.</p>
+                  <p className="text-[15px]">Spend {option.cost} token{option.cost === 1 ? "" : "s"}? You get: {option.id === "c26-t2" ? "removal of one −5 p penalty" : option.text.charAt(0).toLowerCase() + option.text.slice(1)}. This cannot be undone.</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className={quiet} disabled={busy} onClick={() => { onSpend(option.id); setConfirm(null); }}>Confirm</button>
+                    <button type="button" className={quiet} disabled={busy || tokens.balance < option.cost || (option.id === "c26-t2" && penaltyCount === 0)} onClick={() => { onSpend(option.id); setConfirm(null); }}>Confirm</button>
                     <button type="button" className={quiet} onClick={() => setConfirm(null)}>Cancel</button>
                   </div>
                 </div>
