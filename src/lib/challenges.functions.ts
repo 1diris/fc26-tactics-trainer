@@ -2,14 +2,20 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { getChallenge, evaluate } from "./challenges/catalogue";
+import { evaluate, matchesChallengeSeason } from "./challenges/catalogue";
+import { liveCareerGoal, type LiveGoal } from "./challenges/live-goals";
 import { isValidScreenshot } from "./screenshot-rules";
 import { challengePhotoRead } from "./photo-retention";
 import type { Json } from "@/integrations/supabase/types";
 
 const idSchema = z.object({ challengeId: z.string() });
+export const listChallenges = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { accessibleChallenges } = await import("./challenges/private.server");
+  return accessibleChallenges(context.supabase);
+});
 export const getChallengeProgress = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.parse(input)).handler(async ({ data, context }) => {
-  getChallenge(data.challengeId);
+  const { accessibleChallenge } = await import("./challenges/private.server");
+  const challenge = await accessibleChallenge(context.supabase, data.challengeId);
   const [progress, history] = await Promise.all([
     context.supabase.from("challenge_progress").select("*").eq("user_id", context.userId).eq("challenge_id", data.challengeId).maybeSingle(),
     context.supabase.from("challenge_verifications").select("*").eq("user_id", context.userId).eq("challenge_id", data.challengeId).order("created_at", { ascending: false }),
@@ -31,10 +37,26 @@ export const getChallengeProgress = createServerFn({ method: "GET" }).middleware
       career = { id: c.data.id, name: c.data.name, club: c.data.club, seasonLabel: season?.data?.label ?? null };
     }
   }
-  return { progress: progress.data, history: rows, career };
+  const liveGoals: Record<string, LiveGoal> = {};
+  if (career && challenge.seasonGoals.some(s => s.goals.some(g => g.verify.method === "career"))) {
+    const [seasons, players, snapshots] = await Promise.all([
+      context.supabase.from("seasons").select("id, label").eq("career_id", career.id),
+      context.supabase.from("players").select("id, name").eq("career_id", career.id),
+      (await import("./challenges/private.server")).careerSnapshots(context.supabase, career.id),
+    ]);
+    if (seasons.error || players.error || snapshots.error) throw new Error("Could not read the linked season squad.");
+    const names = new Map((players.data ?? []).map(p => [p.id, p.name]));
+    for (const season of challenge.seasonGoals) {
+      const seasonIds = new Set((seasons.data ?? []).filter(s => matchesChallengeSeason(challenge, s.label, season.season)).map(s => s.id));
+      const squad = (snapshots.data ?? []).filter(s => seasonIds.has(s.season_id)).map(s => ({ name: names.get(s.player_id) ?? "", position: s.position, overall: s.overall, wage: s.wage, stats: s.stats }));
+      for (const goal of season.goals) if (goal.verify.method === "career") liveGoals[goal.id] = liveCareerGoal(goal.verify, squad);
+    }
+  }
+  return { challenge, progress: progress.data, history: rows, career, liveGoals };
 });
 export const startChallenge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.extend({ careerId: z.string().uuid().optional() }).parse(input)).handler(async ({ data, context }) => {
-  getChallenge(data.challengeId);
+  const { accessibleChallenge } = await import("./challenges/private.server");
+  await accessibleChallenge(context.supabase, data.challengeId);
   const existing = await context.supabase.from("challenge_progress").select("career_id").eq("user_id", context.userId).eq("challenge_id", data.challengeId).maybeSingle();
   if (existing.error) throw new Error(existing.error.message);
   if (!existing.data) {
@@ -50,24 +72,31 @@ export const startChallenge = createServerFn({ method: "POST" }).middleware([req
   return { ok: true };
 });
 export const getCareerChallenges = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
+  const { accessibleChallenges } = await import("./challenges/private.server");
+  const definitions = await accessibleChallenges(context.supabase);
   const { data: rows, error } = await context.supabase.from("challenge_progress").select("challenge_id, completions, penalty_count").eq("user_id", context.userId).eq("career_id", data.careerId);
   if (error) throw new Error(error.message);
-  return rows ?? [];
+  return { runs: rows ?? [], challenges: definitions };
 });
 export const unlinkChallenge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.parse(input)).handler(async ({ data, context }) => {
+  const { accessibleChallenge } = await import("./challenges/private.server");
+  await accessibleChallenge(context.supabase, data.challengeId);
   const { error } = await context.supabase.from("challenge_progress").update({ career_id: null }).eq("user_id", context.userId).eq("challenge_id", data.challengeId);
   if (error) throw new Error(error.message);
   return { ok: true };
 });
 export const updateChallenge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.extend({ action: z.enum(["goal", "penalty", "reset"]), goalId: z.string().optional(), completed: z.boolean().optional(), delta: z.number().int().min(-1).max(1).optional() }).parse(input)).handler(async ({ data, context }) => {
-  const challenge = getChallenge(data.challengeId);
-  if (data.action === "goal" && ![...challenge.rules, ...challenge.seasonGoals.flatMap((season) => season.goals)].some((goal) => goal.id === data.goalId)) throw new Error("Unknown goal.");
+  const { accessibleChallenge } = await import("./challenges/private.server");
+  const challenge = await accessibleChallenge(context.supabase, data.challengeId);
+  const ids = [...challenge.rules, ...challenge.seasonGoals.flatMap((season) => season.goals), ...(challenge.badges ?? []), ...(challenge.wildcard ? [challenge.wildcard] : [])];
+  if (data.action === "goal" && !ids.some((goal) => goal.id === data.goalId)) throw new Error("Unknown goal.");
   const { error } = await context.supabase.rpc("change_challenge_progress", { p_challenge_id: data.challengeId, p_action: data.action, ...(data.goalId ? { p_goal_id: data.goalId } : {}), p_completed: data.completed ?? false, p_delta: data.delta ?? 1, p_source: "manual" });
   if (error) throw new Error(error.message);
   return { ok: true };
 });
 export const verifyChallengeGoal = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => idSchema.extend({ goalId: z.string(), paths: z.array(z.string()).min(1).max(3) }).parse(input)).handler(async ({ data, context }) => {
-  const challenge = getChallenge(data.challengeId);
+  const { accessibleChallenge } = await import("./challenges/private.server");
+  const challenge = await accessibleChallenge(context.supabase, data.challengeId);
   const goal = [...challenge.rules, ...challenge.seasonGoals.flatMap((season) => season.goals)].find((item) => item.id === data.goalId);
   const metric = goal?.verify.metric ? challenge.metrics[goal.verify.metric] : undefined;
   if (!goal || goal.verify.method !== "auto" || !metric) throw new Error("This goal is not automatically verified.");

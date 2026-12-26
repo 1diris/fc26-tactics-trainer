@@ -1,5 +1,5 @@
 import { stripPhotoMetadata } from "@/lib/photo-clean";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -9,21 +9,25 @@ import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { ChallengeObjective } from "@/components/challenge-objective";
 import { supabase } from "@/integrations/supabase/client";
-import { getChallenge, challenges, score, challengeStanding, challengeMoneyText, challengeSeasonNumber, type Completion } from "@/lib/challenges/catalogue";
+import { score, challengeStanding, challengeMoneyText, challengeSeasonNumber, type Completion } from "@/lib/challenges/catalogue";
 import { getChallengeProgress, startChallenge, updateChallenge, verifyChallengeGoal, unlinkChallenge } from "@/lib/challenges.functions";
 
-const progressQuery = (challengeId: string) => queryOptions({ queryKey: ["challenge", challengeId], queryFn: () => getChallengeProgress({ data: { challengeId } }), staleTime: 30_000 });
+const progressQuery = (challengeId: string) => queryOptions({ queryKey: ["challenge", challengeId], queryFn: () => getChallengeProgress({ data: { challengeId } }), staleTime: 0 });
 export const Route = createFileRoute("/_authenticated/challenges/$challengeId")({
   staticData: { sitemap: false },
-  loader: ({ params, context }) => { if (!challenges.some((item) => item.id === params.challengeId)) throw notFound(); return context.queryClient.ensureQueryData(progressQuery(params.challengeId)); },
-  head: ({ params }) => { const challenge = challenges.find((item) => item.id === params.challengeId); return { meta: [{ title: `${challenge?.title ?? "Challenge"} — Career Chronicles` }, { name: "description", content: challenge?.description ?? "Career Mode challenge" }, { property: "og:title", content: `${challenge?.title ?? "Challenge"} — Career Chronicles` }, { property: "og:description", content: challenge?.description ?? "Career Mode challenge" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }; },
+  loader: ({ params, context }) => context.queryClient.ensureQueryData(progressQuery(params.challengeId)),
+  errorComponent: () => <div className="ov-page p-6"><p>Challenge not found or unavailable.</p><Link to="/challenges" className="mt-4 inline-flex min-h-11 items-center underline">Challenges</Link></div>,
+  notFoundComponent: () => <p className="p-6">Challenge not found.</p>,
+  head: ({ loaderData }) => { const challenge = loaderData?.challenge; return { meta: [{ title: `${challenge?.title ?? "Challenge"} — Career Chronicles` }, { name: "description", content: challenge?.description ?? "Career Mode challenge" }, { property: "og:title", content: `${challenge?.title ?? "Challenge"} — Career Chronicles` }, { property: "og:description", content: challenge?.description ?? "Career Mode challenge" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "noindex, nofollow" }] }; },
   component: ChallengePage,
 });
 function ChallengePage() {
-  const { challengeId } = Route.useParams(); const challenge = getChallenge(challengeId);
+  const { challengeId } = Route.useParams();
   const { data } = useSuspenseQuery(progressQuery(challengeId));
+  const challenge = data.challenge;
   const queryClient = useQueryClient(); const start = useServerFn(startChallenge); const update = useServerFn(updateChallenge); const verify = useServerFn(verifyChallengeGoal); const unlink = useServerFn(unlinkChallenge); const unlinkMutation = useMutation({ mutationFn: () => unlink({ data: { challengeId } }), onSuccess: () => { refresh(); queryClient.invalidateQueries({ queryKey: ["career-challenges"] }); toast.success("Challenge unlinked"); }, onError: (e: Error) => toast.error(e.message) });
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmWildcard, setConfirmWildcard] = useState(false);
   const completions = (data.progress?.completions ?? {}) as Record<string, Completion>;
   const points = score(challenge, completions, data.progress?.penalty_count ?? 0);
   const careerSeason = challengeSeasonNumber(challenge, data.career?.seasonLabel);
@@ -31,7 +35,7 @@ function ChallengePage() {
   const rank = standing.rank;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["challenge", challengeId] });
   const startMutation = useMutation({ mutationFn: () => start({ data: { challengeId } }), onSuccess: refresh, onError: (error) => toast.error(error.message) });
-  const change = useMutation({ mutationFn: (action: { action: "goal" | "penalty" | "reset"; goalId?: string; completed?: boolean; delta?: number }) => update({ data: { challengeId, ...action } }), onSuccess: () => { setConfirmReset(false); void refresh(); }, onError: (error) => toast.error(error.message) });
+  const change = useMutation({ mutationFn: (action: { action: "goal" | "penalty" | "reset"; goalId?: string; completed?: boolean; delta?: number }) => update({ data: { challengeId, ...action } }), onSuccess: () => { setConfirmReset(false); setConfirmWildcard(false); void refresh(); queryClient.invalidateQueries({ queryKey: ["career-challenges"] }); }, onError: (error) => toast.error(error.message) });
   async function upload(goalId: string, files: File[]) {
     const { data: session } = await supabase.auth.getUser(); if (!session.user) throw new Error("Please sign in again.");
     const paths: string[] = []; let submitted = false;
@@ -43,12 +47,12 @@ function ChallengePage() {
       submitted = true; await verify({ data: { challengeId, goalId, paths } });
     } finally { if (!submitted && paths.length) await supabase.storage.from("challenge-screenshots").remove(paths); await refresh(); }
   }
-  const objective = (item: { id: string; verify: import("@/lib/challenges/catalogue").Verify }, title: string, description?: string, goalPoints?: number, hard?: boolean) => <ChallengeObjective key={item.id} challenge={challenge} id={item.id} title={challengeMoneyText(title)} description={description ? challengeMoneyText(description) : undefined} points={goalPoints} hard={hard} verify={item.verify} completion={completions[item.id]} history={data.history} busy={change.isPending || !data.progress} onToggle={(completed) => change.mutate({ action: "goal", goalId: item.id, completed })} onUpload={(files) => upload(item.id, files)} />;
+  const objective = (item: { id: string; verify: import("@/lib/challenges/catalogue").Verify }, title: string, description?: string, goalPoints?: number, hard?: boolean) => <ChallengeObjective key={item.id} challenge={challenge} id={item.id} title={challengeMoneyText(title)} description={description ? challengeMoneyText(description) : undefined} points={goalPoints} hard={hard} verify={item.verify} live={data.liveGoals[item.id]} completion={completions[item.id]} history={data.history} busy={change.isPending || !data.progress} onToggle={(completed) => change.mutate({ action: "goal", goalId: item.id, completed })} onUpload={(files) => upload(item.id, files)} />;
   const facts: [string, string | number][] = [
     ["Starting OVR", challenge.startingPoint.ovr],
     ["Transfer budget", challengeMoneyText(challenge.startingPoint.transferBudget)],
     ["Formation", challenge.startingPoint.formation],
-    ...(challenge.startingPoint.europe ? ([["Europa", challenge.startingPoint.europe]] as [string, string][]) : []),
+    ...(challenge.startingPoint.europe ? ([["Europe", challenge.startingPoint.europe]] as [string, string][]) : []),
     ["Seasons", challenge.seasons],
   ];
   const quiet =
@@ -72,6 +76,7 @@ function ChallengePage() {
           <p className={label}>
             {challenge.club} · {challenge.league} · {challenge.game}
           </p>
+          {challenge.private && <p className="mt-2 text-[13px] text-ov-muted">Private · Only you</p>}
           <h1 className="mt-2">{challenge.title}</h1>
           <p className="mt-2 text-[15px] text-ov-muted">{challenge.subtitle}</p>
           <p className="mt-4 text-[15px] leading-relaxed text-ov-muted">{challenge.description}</p>
@@ -136,6 +141,13 @@ function ChallengePage() {
         </section>
 
         <div className="mt-10 border-t border-ov-line">
+          {challenge.wildcard && (
+            <section className="border-b border-ov-line py-4" aria-label="Wildcard">
+              <p className="text-[15px]">{completions[challenge.wildcard.id]?.completed ? "Wildcard used" : "Wildcard available"}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-ov-muted">{challenge.wildcard.description} Do not add a penalty for that breach.</p>
+              {!completions[challenge.wildcard.id]?.completed && (confirmWildcard ? <div className="mt-3"><p className="text-[15px]">Use your only wildcard? This cannot be undone without resetting the challenge.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={quiet} disabled={change.isPending} onClick={() => change.mutate({ action: "goal", goalId: challenge.wildcard!.id, completed: true })}>Confirm wildcard</button><button type="button" className={quiet} onClick={() => setConfirmWildcard(false)}>Cancel</button></div></div> : <button type="button" className={`${quiet} mt-3`} disabled={!data.progress || change.isPending} onClick={() => setConfirmWildcard(true)}>Use wildcard</button>)}
+            </section>
+          )}
           <details className="ov-section">
             <summary>
               House rules <ChevronDown className="ov-chevron size-4" aria-hidden />
@@ -144,6 +156,8 @@ function ChallengePage() {
               {challenge.rules.map((rule) => objective(rule, rule.title, rule.description, undefined, rule.type === "hard"))}
             </div>
           </details>
+
+          {challenge.badges && <details className="ov-section"><summary>Badges · No points<ChevronDown className="ov-chevron size-4" aria-hidden /></summary><div className="pb-4">{challenge.badges.map(badge => badge.id === "badge-no-wildcard" && completions[challenge.wildcard?.id ?? ""]?.completed ? <p key={badge.id} className="py-4 text-[15px] text-ov-muted">{badge.title} · Not eligible</p> : objective({ id: badge.id, verify: { method: "manual" } }, badge.title, badge.id === "badge-no-wildcard" ? "Confirm at the end of season 5 if the wildcard was never used." : undefined))}</div></details>}
 
           <details className="ov-section">
             <summary>

@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { type Challenge, type Verify, type Completion, MAX_UPLOADS, MAX_IMAGES } from "@/lib/challenges/catalogue";
 import type { getChallengeProgress } from "@/lib/challenges.functions";
+import type { LiveGoal } from "@/lib/challenges/live-goals";
 
 type History = Awaited<ReturnType<typeof getChallengeProgress>>["history"];
-export function ChallengeObjective({ challenge, id, title, description, points, verify, hard, completion, history, busy, onToggle, onUpload }: { challenge: Challenge; id: string; title: string; description?: string | undefined; points?: number | undefined; verify: Verify; hard?: boolean | undefined; completion?: Completion | undefined; history: History; busy: boolean; onToggle: (completed: boolean) => void; onUpload: (files: File[]) => Promise<void> }) {
+export function ChallengeObjective({ challenge, id, title, description, points, verify, live, hard, completion, history, busy, onToggle, onUpload }: { challenge: Challenge; id: string; title: string; description?: string | undefined; points?: number | undefined; verify: Verify; live?: LiveGoal | undefined; hard?: boolean | undefined; completion?: Completion | undefined; history: History; busy: boolean; onToggle: (completed: boolean) => void; onUpload: (files: File[]) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState("");
@@ -24,6 +25,7 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
         <span className="flex size-11 shrink-0 items-center justify-center">
           <Checkbox
             id={`goal-${id}`}
+            aria-label={title}
             checked={completion?.completed ?? false}
             disabled={busy || uploading}
             onCheckedChange={(value) => onToggle(value === true)}
@@ -38,6 +40,7 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
             {points !== undefined && <span className="shrink-0 text-[13px] tabular-nums text-ov-muted">+{points} p</span>}
           </div>
           {description && <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">{description}</p>}
+          {verify.method === "career" && <div className="mt-2"><p className="text-[13px] text-ov-muted">{live?.label ?? "Link a career to see live squad progress."}</p>{live?.value === null && <p className="mt-1 text-[13px] text-ov-muted">No complete data for this season. Import that season’s squad to check.</p>}{live?.reached && !completion?.completed && <><p className="mt-2 text-[13px] text-ov-muted">Target reached. Confirm to award points.</p><button type="button" disabled={busy} onClick={() => onToggle(true)} className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-ov-line px-4 text-[15px]">Confirm completed</button></>}</div>}
           {(hard !== undefined || status) && (
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               {hard !== undefined && <span className="text-ov-muted">{hard ? "Hard rule" : "Soft rule"}</span>}

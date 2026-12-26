@@ -403,6 +403,36 @@ export type Database = {
           },
         ]
       }
+      private_challenges: {
+        Row: {
+          created_at: string
+          definition: NonNullable<Json>
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          definition: NonNullable<Json>
+          id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          definition?: NonNullable<Json>
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "private_challenges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -742,6 +772,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_challenge: { Args: { p_id: string }; Returns: boolean }
       change_challenge_progress: {
         Args: {
           p_action: string

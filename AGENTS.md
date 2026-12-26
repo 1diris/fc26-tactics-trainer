@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
  
-- Challenges are standalone authenticated pages, with bundled JSON definitions and user-scoped progress/evidence; this permits future games and challenges without coupling them to a career save.
+- Challenges use bundled public definitions and owner-only Cloud definitions resolved as the signed-in user on every list, detail and mutation path; private save-specific content must never enter client bundles. Progress/evidence remain user-scoped, with database guards preventing private challenge access by other accounts.
 - Challenge AI extracts observations through strict function tools; deterministic scoring and confidence gates remain in shared pure functions so evidence never awards points by model judgment.
 - Screenshot-verification reservations use a row lock in the database to enforce per-goal upload limits across concurrent requests; evidence writes are privileged only after an authenticated reservation.
 - Squad photos are read in the background: the database queues each uploaded photo and calls the `/api/public/import-worker` route with a one-time token per photo (pg_net, two per career at a time, next one on completion), because a request from the phone is cancelled when the phone locks. The route's address is chosen in the `screenshot_import_worker_url` database function; update it there if the project's stable addresses change.

@@ -72,3 +72,11 @@
 - [x] Saved values first across Player, Squad, Overview and Sell; Transfers already uses database values for external candidates; regression tests.
 - [x] Season-relative ranks without changing points/progress; regression tests.
 - [x] Current-season accordion, tap-to-open upload help, amount and linked-career labels; phone/desktop checks passed without saving data.
+
+## Private Manchester United challenge
+- [x] Add owner-only definitions and access protection on every challenge path.
+- [x] Add the replacement 64-point CLASS OF 26 and link it without changing squad data.
+- [x] Live season squad suggestions, confirmation, wildcard and badges.
+- [x] Test rules, private access, iPhone first and desktop.
+- [x] Starting budget: €80m.
+- [x] Starting European competition: UEFA Champions League.

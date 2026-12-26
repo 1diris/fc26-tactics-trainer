@@ -113,6 +113,27 @@
       "when": 1798291028545,
       "tag": "0015_challenge_photo_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798296491963,
+      "tag": "0016_private_challenge_definitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798296509226,
+      "tag": "0017_private_challenge_owner_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798296694787,
+      "tag": "0018_private_challenge_wildcard_guard",
+      "breakpoints": true
     }
   ]
 }

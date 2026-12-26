@@ -1,6 +1,6 @@
 import betis from "./betis-manquepierda.json";
 
-export type Verify = { method: string; metric?: string; operator?: string; value?: number | string | string[] };
+export type Verify = { method: string; metric?: string; operator?: string; value?: number | string | string[]; playerName?: string };
 export type Goal = { id: string; text: string; points: number; category: string; verify: Verify };
 export type Rule = { id: string; title: string; description: string; type: string; verify: Verify };
 export type Challenge = {
@@ -12,6 +12,7 @@ export type Challenge = {
   rules: Rule[]; seasonGoals: { season: number; label: string; theme: string; goals: Goal[] }[];
   penalties: { id: string; trigger: string; consequence: string; points: number }[];
   ranks: { min: number; max: number | null; title: string }[]; maxPoints: number;
+  private?: boolean; wildcard?: { id: string; description: string }; badges?: { id: string; title: string }[];
 };
 export const challenges: Challenge[] = [betis];
 export function getChallenge(id: string) {
@@ -60,6 +61,12 @@ export function challengeSeasonNumber(challenge: Challenge, label: string | null
   const firstYear = challenge.seasonGoals[0]?.label.match(/\d+/)?.[0];
   const year = label?.match(/\d+/)?.[0];
   return year && firstYear ? Math.min(challenge.seasons, Math.max(1, Number(year) % 100 - Number(firstYear) % 100 + 1)) : fallback;
+}
+/** Unlike the display season, matching must not clamp older/future seasons into this challenge. */
+export function matchesChallengeSeason(challenge: Challenge, label: string, season: number) {
+  const first = challenge.seasonGoals[0]?.label.match(/\d+/)?.[0];
+  const year = label.match(/\d+/)?.[0];
+  return Boolean(first && year && Number(year) % 100 - Number(first) % 100 + 1 === season);
 }
 export const MAX_UPLOADS = 5;
 export const MAX_IMAGES = 3;

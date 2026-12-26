@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { challenges, challengeStanding, challengeSeasonNumber, score, type Completion } from "@/lib/challenges/catalogue";
+import { challengeStanding, challengeSeasonNumber, score, type Completion } from "@/lib/challenges/catalogue";
 import { getCareerChallenges, startChallenge } from "@/lib/challenges.functions";
 
 export function CareerChallengeCard({ careerId, club, seasonIndex, seasonLabel, compact = false }: { careerId: string; club: string; seasonIndex: number; seasonLabel?: string | undefined; compact?: boolean }) {
@@ -25,7 +25,8 @@ export function CareerChallengeCard({ careerId, club, seasonIndex, seasonLabel, 
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const run = runs.data?.[0];
+  const challenges = runs.data?.challenges ?? [];
+  const run = runs.data?.runs[0];
   const challenge = run ? challenges.find((c) => c.id === run.challenge_id) : undefined;
 
   if (runs.isLoading) return null;

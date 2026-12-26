@@ -1,14 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { challenges } from "@/lib/challenges/catalogue";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { listChallenges } from "@/lib/challenges.functions";
+
+const catalogueQuery = () => queryOptions({ queryKey: ["challenge-catalogue"], queryFn: () => listChallenges(), staleTime: 30_000 });
 
 export const Route = createFileRoute("/_authenticated/challenges/")({
   staticData: { sitemap: false },
+  loader: ({ context }) => context.queryClient.ensureQueryData(catalogueQuery()),
+  errorComponent: () => <p className="p-6">Challenges could not be loaded. Please try again.</p>,
+  notFoundComponent: () => <p className="p-6">Challenge not found.</p>,
   head: () => ({ meta: [{ title: "Challenges — Career Chronicles" }, { name: "description", content: "Career Mode challenges with season goals, house rules and screenshot evidence." }, { property: "og:title", content: "Challenges — Career Chronicles" }, { property: "og:description", content: "Take on a five-season Career Mode challenge." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: ChallengesPage,
 });
 function ChallengesPage() {
+  const { data: challenges } = useSuspenseQuery(catalogueQuery());
   return (
     <div className="ov-page text-ov-text">
       <AppHeader />
@@ -22,6 +29,7 @@ function ChallengesPage() {
                 <p className="text-[13px] text-ov-muted">
                   {challenge.club} · {challenge.league} · {challenge.game}
                 </p>
+                {challenge.private && <p className="mt-2 text-[13px] text-ov-muted">Private · Only you</p>}
                 <h2 className="mt-2 text-xl font-medium">{challenge.title}</h2>
                 <p className="mt-1 text-[15px] text-ov-muted">{challenge.subtitle}</p>
                 <p className="mt-4 text-[15px] leading-relaxed">{challenge.description}</p>

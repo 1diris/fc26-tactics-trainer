@@ -1,0 +1,1 @@
+ALTER POLICY private_challenges_owner_read ON public.private_challenges USING ((select auth.uid()) = user_id);

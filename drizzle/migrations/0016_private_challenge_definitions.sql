@@ -1,0 +1,13 @@
+CREATE TABLE public.private_challenges (id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, definition jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), CHECK (definition->>'id' = id));
+CREATE INDEX private_challenges_user_id_idx ON public.private_challenges(user_id);
+GRANT SELECT ON public.private_challenges TO authenticated;
+GRANT ALL ON public.private_challenges TO service_role;
+ALTER TABLE public.private_challenges ENABLE ROW LEVEL SECURITY;
+CREATE POLICY private_challenges_owner_read ON public.private_challenges FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE FUNCTION public.can_access_challenge(p_id text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT auth.uid() IS NOT NULL AND (p_id = 'betis-manquepierda' OR EXISTS (SELECT 1 FROM public.private_challenges WHERE id = p_id AND user_id = auth.uid())); $$;
+REVOKE ALL ON FUNCTION public.can_access_challenge(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_access_challenge(text) TO authenticated, service_role;
+CREATE FUNCTION public.check_challenge_access() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN IF auth.uid() IS NOT NULL AND (NEW.user_id <> auth.uid() OR NOT public.can_access_challenge(NEW.challenge_id)) THEN RAISE EXCEPTION 'Challenge not found'; END IF; RETURN NEW; END; $$;
+REVOKE ALL ON FUNCTION public.check_challenge_access() FROM PUBLIC;
+CREATE TRIGGER challenge_progress_access BEFORE INSERT OR UPDATE ON public.challenge_progress FOR EACH ROW EXECUTE FUNCTION public.check_challenge_access();
+CREATE TRIGGER challenge_verifications_access BEFORE INSERT ON public.challenge_verifications FOR EACH ROW EXECUTE FUNCTION public.check_challenge_access();
