@@ -66,3 +66,8 @@
 - [x] Remove metadata before upload; two-account access test passed.
 - [ ] Old photos (165 squad photos, 1 challenge photo): delete only after the user approves.
 - [ ] Privacy page: draft written; publish only after the user approves the text and settles the unverified points.
+
+## Saved values and challenge fixes
+- [x] Saved values first across Player, Squad, Overview and Sell; Transfers already uses database values for external candidates; regression tests.
+- [x] Season-relative ranks without changing points/progress; regression tests.
+- [x] Current-season accordion, tap-to-open upload help, amount and linked-career labels; phone/desktop checks passed without saving data.

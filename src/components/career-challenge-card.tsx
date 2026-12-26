@@ -5,10 +5,10 @@ import { useState } from "react";
 import { Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { challenges, currentRank, score, type Completion } from "@/lib/challenges/catalogue";
+import { challenges, challengeStanding, challengeSeasonNumber, score, type Completion } from "@/lib/challenges/catalogue";
 import { getCareerChallenges, startChallenge } from "@/lib/challenges.functions";
 
-export function CareerChallengeCard({ careerId, club, seasonIndex, compact = false }: { careerId: string; club: string; seasonIndex: number; compact?: boolean }) {
+export function CareerChallengeCard({ careerId, club, seasonIndex, seasonLabel, compact = false }: { careerId: string; club: string; seasonIndex: number; seasonLabel?: string | undefined; compact?: boolean }) {
   const fetchRuns = useServerFn(getCareerChallenges);
   const start = useServerFn(startChallenge);
   const navigate = useNavigate();
@@ -33,8 +33,8 @@ export function CareerChallengeCard({ careerId, club, seasonIndex, compact = fal
   if (run && challenge) {
     const completions = (run.completions ?? {}) as Record<string, Completion>;
     const points = score(challenge, completions, run.penalty_count);
-    const rank = currentRank(challenge, points);
-    const season = Math.min(Math.max(seasonIndex, 1), challenge.seasons);
+    const season = challengeSeasonNumber(challenge, seasonLabel, seasonIndex);
+    const standing = challengeStanding(challenge, completions, points, season);
     const open = (challenge.seasonGoals.find((s) => s.season === season)?.goals ?? []).filter((g) => !completions[g.id]?.completed).slice(0, 3);
     const pct = Math.max(0, Math.min(100, (points / challenge.maxPoints) * 100));
     if (compact) {
@@ -54,7 +54,7 @@ export function CareerChallengeCard({ careerId, club, seasonIndex, compact = fal
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[13px] text-ov-muted"><Trophy className="size-4 text-ov-accent" />Challenge · Season {season}</p>
             <h2 className="mt-1 font-tight text-lg font-semibold tracking-[-0.03em]">{challenge.title}</h2>
-            <p className="mt-1 text-sm text-ov-muted">{rank?.title} · {run.penalty_count} house-rule penalt{run.penalty_count === 1 ? "y" : "ies"}</p>
+            <p className="mt-1 text-sm text-ov-muted">{standing.label} · {run.penalty_count} house-rule penalt{run.penalty_count === 1 ? "y" : "ies"}</p>
           </div>
           <p className="font-tight text-2xl font-bold tracking-[-0.03em]">{points} <span className="text-base text-ov-muted">/ {challenge.maxPoints} p</span></p>
         </div>

@@ -68,7 +68,7 @@ function CareerOverview() {
       <section aria-labelledby="overview-rating">
         <h2 id="overview-rating" className="text-[13px] text-ov-muted">Avg. OVR</h2>
         <p className="mt-2 text-[56px] font-light leading-none tracking-[-0.04em] tabular-nums">{avgOvr != null ? avgOvr.toFixed(1) : "–"}</p>
-        <p className="mt-4 text-[13px] text-ov-muted">{headline.label} · {formatMoney(totalValue || null)} · {avgAge != null ? avgAge.toFixed(1) : "–"} yrs</p>
+        <p className="mt-4 text-[13px] text-ov-muted">{headline.label} · {formatMoney(totalValue || null)}{rows.some((row) => row.current?.market_value == null && row.estimatedValue != null) ? " (est.)" : ""} · {avgAge != null ? avgAge.toFixed(1) : "–"} yrs</p>
       </section>
 
       <section aria-labelledby="overview-attention">
@@ -110,7 +110,7 @@ function CareerOverview() {
         </ul>
       </section>
 
-      <CareerChallengeCard compact careerId={id} club={data.career.club} seasonIndex={Math.max(1, seasons.findIndex((season) => season.id === activeSeasonId) + 1)} />
+      <CareerChallengeCard compact careerId={id} club={data.career.club} seasonLabel={activeSeason?.label} seasonIndex={Math.max(1, seasons.findIndex((season) => season.id === activeSeasonId) + 1)} />
     </div>
   );
 }

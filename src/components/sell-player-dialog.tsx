@@ -21,6 +21,7 @@ type Props = {
   playerId: string | null;
   playerName: string | null;
   suggestedFee: number | null;
+  valueIsEstimated?: boolean;
   budget: number | null;
   onOpenChange: (open: boolean) => void;
   onSold?: () => void;
@@ -32,6 +33,7 @@ export function SellPlayerDialog({
   playerId,
   playerName,
   suggestedFee,
+  valueIsEstimated = false,
   budget,
   onOpenChange,
   onSold,
@@ -93,7 +95,7 @@ export function SellPlayerDialog({
           </label>
 
           <p className="text-xs text-muted-foreground">
-            Estimated value {formatMoney(suggestedFee)} · Budget{" "}
+            Value{valueIsEstimated ? " (est.)" : ""} {formatMoney(suggestedFee)} · Budget{" "}
             {budget == null ? "–" : formatMoney(budget)}
             {budget != null && !feeInvalid ? ` → ${formatMoney(budget + feeNumber)}` : ""}
           </p>

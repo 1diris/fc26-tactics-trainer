@@ -18,10 +18,15 @@ export const getChallengeProgress = createServerFn({ method: "GET" }).middleware
     const urls = await context.supabase.storage.from("challenge-screenshots").createSignedUrls(row.storage_paths, 3600);
     return { ...row, imageUrls: (urls.data ?? []).map((file) => file.signedUrl).filter((url): url is string => Boolean(url)) };
   }));
-  let career: { id: string; name: string } | null = null;
+  let career: { id: string; name: string; club: string; seasonLabel: string | null } | null = null;
   if (progress.data?.career_id) {
-    const c = await context.supabase.from("careers").select("id, name").eq("id", progress.data.career_id).maybeSingle();
-    career = c.data ?? null;
+    const c = await context.supabase.from("careers").select("id, name, club, current_season_id").eq("id", progress.data.career_id).maybeSingle();
+    if (c.error) throw new Error(c.error.message);
+    if (c.data) {
+      const season = c.data.current_season_id ? await context.supabase.from("seasons").select("label").eq("id", c.data.current_season_id).maybeSingle() : null;
+      if (season?.error) throw new Error(season.error.message);
+      career = { id: c.data.id, name: c.data.name, club: c.data.club, seasonLabel: season?.data?.label ?? null };
+    }
   }
   return { progress: progress.data, history: rows, career };
 });

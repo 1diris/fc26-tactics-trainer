@@ -9,7 +9,7 @@ import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { ChallengeObjective } from "@/components/challenge-objective";
 import { supabase } from "@/integrations/supabase/client";
-import { getChallenge, challenges, score, currentRank, type Completion } from "@/lib/challenges/catalogue";
+import { getChallenge, challenges, score, challengeStanding, challengeMoneyText, challengeSeasonNumber, type Completion } from "@/lib/challenges/catalogue";
 import { getChallengeProgress, startChallenge, updateChallenge, verifyChallengeGoal, unlinkChallenge } from "@/lib/challenges.functions";
 
 const progressQuery = (challengeId: string) => queryOptions({ queryKey: ["challenge", challengeId], queryFn: () => getChallengeProgress({ data: { challengeId } }), staleTime: 30_000 });
@@ -25,7 +25,10 @@ function ChallengePage() {
   const queryClient = useQueryClient(); const start = useServerFn(startChallenge); const update = useServerFn(updateChallenge); const verify = useServerFn(verifyChallengeGoal); const unlink = useServerFn(unlinkChallenge); const unlinkMutation = useMutation({ mutationFn: () => unlink({ data: { challengeId } }), onSuccess: () => { refresh(); queryClient.invalidateQueries({ queryKey: ["career-challenges"] }); toast.success("Challenge unlinked"); }, onError: (e: Error) => toast.error(e.message) });
   const [confirmReset, setConfirmReset] = useState(false);
   const completions = (data.progress?.completions ?? {}) as Record<string, Completion>;
-  const points = score(challenge, completions, data.progress?.penalty_count ?? 0); const rank = currentRank(challenge, points);
+  const points = score(challenge, completions, data.progress?.penalty_count ?? 0);
+  const careerSeason = challengeSeasonNumber(challenge, data.career?.seasonLabel);
+  const standing = challengeStanding(challenge, completions, points, data.career ? careerSeason : undefined);
+  const rank = standing.rank;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["challenge", challengeId] });
   const startMutation = useMutation({ mutationFn: () => start({ data: { challengeId } }), onSuccess: refresh, onError: (error) => toast.error(error.message) });
   const change = useMutation({ mutationFn: (action: { action: "goal" | "penalty" | "reset"; goalId?: string; completed?: boolean; delta?: number }) => update({ data: { challengeId, ...action } }), onSuccess: () => { setConfirmReset(false); void refresh(); }, onError: (error) => toast.error(error.message) });
@@ -40,10 +43,10 @@ function ChallengePage() {
       submitted = true; await verify({ data: { challengeId, goalId, paths } });
     } finally { if (!submitted && paths.length) await supabase.storage.from("challenge-screenshots").remove(paths); await refresh(); }
   }
-  const objective = (item: { id: string; verify: import("@/lib/challenges/catalogue").Verify }, title: string, description?: string, goalPoints?: number, hard?: boolean) => <ChallengeObjective key={item.id} challenge={challenge} id={item.id} title={title} description={description} points={goalPoints} hard={hard} verify={item.verify} completion={completions[item.id]} history={data.history} busy={change.isPending || !data.progress} onToggle={(completed) => change.mutate({ action: "goal", goalId: item.id, completed })} onUpload={(files) => upload(item.id, files)} />;
+  const objective = (item: { id: string; verify: import("@/lib/challenges/catalogue").Verify }, title: string, description?: string, goalPoints?: number, hard?: boolean) => <ChallengeObjective key={item.id} challenge={challenge} id={item.id} title={challengeMoneyText(title)} description={description ? challengeMoneyText(description) : undefined} points={goalPoints} hard={hard} verify={item.verify} completion={completions[item.id]} history={data.history} busy={change.isPending || !data.progress} onToggle={(completed) => change.mutate({ action: "goal", goalId: item.id, completed })} onUpload={(files) => upload(item.id, files)} />;
   const facts: [string, string | number][] = [
     ["Starting OVR", challenge.startingPoint.ovr],
-    ["Transfer budget", challenge.startingPoint.transferBudget],
+    ["Transfer budget", challengeMoneyText(challenge.startingPoint.transferBudget)],
     ["Formation", challenge.startingPoint.formation],
     ...(challenge.startingPoint.europe ? ([["Europa", challenge.startingPoint.europe]] as [string, string][]) : []),
     ["Seasons", challenge.seasons],
@@ -85,7 +88,7 @@ function ChallengePage() {
               <span>
                 Linked to career:{" "}
                 <Link to="/karrierer/$id" params={{ id: data.career.id }} className="text-ov-text underline underline-offset-4">
-                  {data.career.name}
+                  {data.career.club} · {data.career.name}
                 </Link>
               </span>
               <button type="button" disabled={unlinkMutation.isPending} onClick={() => unlinkMutation.mutate()} className={quiet}>
@@ -110,23 +113,24 @@ function ChallengePage() {
 
         <section className="mt-10" aria-labelledby="season-goals-heading">
           <h2 id="season-goals-heading" className={label}>Season goals</h2>
-          <div className="mt-2 space-y-10">
+          <div className="mt-2">
             {challenge.seasonGoals.map((season) => (
-              <section key={season.season}>
-                <header className="border-b border-ov-line py-4">
+              <details key={`${season.season}-${standing.currentSeason}`} open={season.season === standing.currentSeason} className="group/season">
+                <summary className="min-h-11 cursor-pointer list-none border-b border-ov-line py-4 [&::-webkit-details-marker]:hidden">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4">
                     <h3 className="text-[17px] font-medium">
                       Season {season.season} <span className="font-normal text-ov-muted">· {season.label}</span>
                     </h3>
-                    <span className="text-[13px] tabular-nums text-ov-muted">
+                    <span className="flex items-center gap-2 text-[13px] tabular-nums text-ov-muted">
                       {season.goals.reduce((sum, goal) => sum + (completions[goal.id]?.completed ? goal.points : 0), 0)} /{" "}
                       {season.goals.reduce((sum, goal) => sum + goal.points, 0)} p
+                      <ChevronDown className="size-4 shrink-0 transition-transform group-open/season:rotate-180" aria-hidden />
                     </span>
                   </div>
                   <p className="mt-2 text-[13px] leading-relaxed text-ov-muted">{season.theme}</p>
-                </header>
+                </summary>
                 {season.goals.map((goal) => objective(goal, goal.text, undefined, goal.points))}
-              </section>
+              </details>
             ))}
           </div>
         </section>
@@ -191,19 +195,20 @@ function ChallengePage() {
           <details className="ov-section">
             <summary>
               <span>
-                Manager ranks{rank && <span className="text-ov-muted"> · {rank.title}</span>}
+                Manager ranks<span className="text-ov-muted"> · {standing.label}</span>
               </span>
               <ChevronDown className="ov-chevron size-4" aria-hidden />
             </summary>
+            <p className="pb-2 text-[13px] text-ov-muted">Rank compares points with the maximum available in seasons played so far. Points and overall progress stay unchanged.</p>
             <ul className="pb-4">
-              {challenge.ranks.map((item) => (
+              {challenge.ranks.map((item, index) => (
                 <li key={item.title} className="flex items-baseline justify-between gap-4 py-2 text-[15px]">
                   <span className={rank?.title === item.title ? "font-medium" : "text-ov-muted"}>
                     {item.title}
                     {rank?.title === item.title ? " · Current rank" : ""}
                   </span>
                   <span className="shrink-0 text-[13px] tabular-nums text-ov-muted">
-                    {item.min}–{item.max ?? challenge.maxPoints} points
+                    {Math.round(item.min / challenge.maxPoints * 100)}%{challenge.ranks[index + 1] ? `–<${Math.round((challenge.ranks[index + 1]?.min ?? challenge.maxPoints) / challenge.maxPoints * 100)}%` : "+"}
                   </span>
                 </li>
               ))}
@@ -246,7 +251,7 @@ function ChallengePage() {
             <p className="text-[15px] font-medium tabular-nums">
               {points} / {challenge.maxPoints} p
             </p>
-            <p className="truncate text-[13px] text-ov-muted">{rank?.title}</p>
+            <p className="truncate text-[13px] text-ov-muted">{standing.label}</p>
           </div>
           <progress
             max={challenge.maxPoints}

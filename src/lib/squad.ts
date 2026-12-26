@@ -41,7 +41,7 @@ export type SquadRow = {
   fc: FcOriginal | null;
   /** Original potential from FC 26 (falls back to imported potential). */
   potential: number | null;
-  /** Deterministic career valuation based on original value + current OVR/age. */
+  /** Saved season value first; deterministic estimate only when missing. */
   estimatedValue: number | null;
   /** Loaned out this season: still owned, but not available to pick. */
   onLoan?: boolean;

@@ -197,7 +197,7 @@ function PlayerPage() {
   const stats = [
     { label: "Potential (FC 26)", value: potential ?? "–" },
     { label: "Age", value: current?.age ?? "–" },
-    { label: "Value (est.)", value: formatMoney(estimatedValue) },
+    { label: current?.market_value == null && estimatedValue != null ? "Value (est.)" : "Value", value: formatMoney(estimatedValue) },
     { label: "Wage", value: formatWage(current?.wage) },
     { label: "Contract", value: current?.contract_until ?? "–" },
   ];
@@ -344,7 +344,7 @@ function PlayerPage() {
                 { label: "OVR", original: fc.overall ?? "–", now: current?.overall ?? "–" },
                 { label: "POT", original: displayPotential(fc.overall, fc.potential) ?? "–", now: potential ?? "–" },
                 { label: "Age", original: fc.age ?? "–", now: current?.age ?? "–" },
-                { label: "Value", original: formatMoney(fc.value_eur), now: formatMoney(estimatedValue) },
+                { label: current?.market_value == null && estimatedValue != null ? "Value (est.)" : "Value", original: formatMoney(fc.value_eur), now: formatMoney(estimatedValue) },
                 { label: "Club", original: fc.club_name ?? "–", now: data.career.club },
               ].map((entry) => (
                 <tr key={entry.label} className="border-b border-ov-line">
@@ -426,6 +426,7 @@ function PlayerPage() {
         playerId={selling ? player.id : null}
         playerName={player.name}
         suggestedFee={estimatedValue}
+        valueIsEstimated={current?.market_value == null && estimatedValue != null}
         budget={data.career.transfer_budget == null ? null : Number(data.career.transfer_budget)}
         onOpenChange={(next) => {
           if (!next) setSelling(false);

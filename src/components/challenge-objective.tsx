@@ -8,6 +8,7 @@ import type { getChallengeProgress } from "@/lib/challenges.functions";
 type History = Awaited<ReturnType<typeof getChallengeProgress>>["history"];
 export function ChallengeObjective({ challenge, id, title, description, points, verify, hard, completion, history, busy, onToggle, onUpload }: { challenge: Challenge; id: string; title: string; description?: string | undefined; points?: number | undefined; verify: Verify; hard?: boolean | undefined; completion?: Completion | undefined; history: History; busy: boolean; onToggle: (completed: boolean) => void; onUpload: (files: File[]) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const records = history.filter((row) => row.goal_id === id);
@@ -31,9 +32,9 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
         </span>
         <div className="min-w-0 flex-1 pt-2.5">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-            <label htmlFor={`goal-${id}`} className="cursor-pointer text-[15px] leading-relaxed">
+            <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 text-left text-[15px] leading-relaxed">
               {title}
-            </label>
+            </button>
             {points !== undefined && <span className="shrink-0 text-[13px] tabular-nums text-ov-muted">+{points} p</span>}
           </div>
           {description && <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">{description}</p>}
@@ -48,7 +49,7 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
               )}
             </p>
           )}
-          {screen && (
+          {screen && expanded && (
             <>
               <p className="mt-4 text-[13px]">{screen.label}</p>
               <p className="mt-1 text-[13px] leading-relaxed text-ov-muted">{screen.hint}</p>
@@ -115,7 +116,7 @@ export function ChallengeObjective({ challenge, id, title, description, points, 
               {error}
             </p>
           )}
-          {records.length > 0 && (
+          {expanded && records.length > 0 && (
             <details className="mt-2">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] text-ov-muted [&::-webkit-details-marker]:hidden">
                 <ChevronDown className="size-3.5" aria-hidden />

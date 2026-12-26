@@ -638,7 +638,7 @@ function SquadPage() {
                             <span className="text-ov-muted">{pot}</span>
                           )}
                         </td>}
-                        {show("market_value") && <td className="py-3 pl-4 text-right tabular-nums">{formatMoney(row.estimatedValue)}</td>}
+                        {show("market_value") && <td className="py-3 pl-4 text-right tabular-nums">{formatMoney(row.estimatedValue)}{row.current?.market_value == null && row.estimatedValue != null ? " (est.)" : ""}</td>}
                         {show("wage") && <td className="py-3 pl-4 text-right tabular-nums text-ov-muted">{formatWage(row.current?.wage)}</td>}
                         {show("contract") && <td className="py-3 pl-4 text-right tabular-nums text-ov-muted">
                           <span className="inline-flex items-center gap-2">
@@ -721,7 +721,7 @@ function PlayerDetailPanel({
     { label: "OVR", value: currentOvr ?? "–" },
     { label: "POT", value: row.potential ?? "–" },
     { label: "Age", value: row.current?.age ?? "–" },
-    { label: "Value", value: formatMoney(row.estimatedValue) },
+    { label: row.current?.market_value == null && row.estimatedValue != null ? "Value (est.)" : "Value", value: formatMoney(row.estimatedValue) },
     { label: "Wage", value: formatWage(row.current?.wage) },
     { label: "Contract", value: contract?.label ?? row.current?.contract_until ?? "–" },
     { label: "Group", value: groupLabel(groupOfPosition(row.position)) },
@@ -836,6 +836,7 @@ function Dialogs({
         playerId={sellTarget?.player.id ?? null}
         playerName={sellTarget?.player.name ?? null}
         suggestedFee={sellTarget?.estimatedValue ?? null}
+        valueIsEstimated={sellTarget?.current?.market_value == null && sellTarget?.estimatedValue != null}
         budget={data.career.transfer_budget == null ? null : Number(data.career.transfer_budget)}
         onOpenChange={(next) => {
           if (!next) setSellTarget(null);

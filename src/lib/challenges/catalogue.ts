@@ -38,5 +38,28 @@ export function score(challenge: Challenge, completions: Record<string, Completi
 export function currentRank(challenge: Challenge, points: number) {
   return challenge.ranks.find((rank) => points >= rank.min && (rank.max === null || points <= rank.max)) ?? challenge.ranks[0];
 }
+/** Presentation only: no completion, penalty or progress is changed. */
+export function challengeStanding(challenge: Challenge, completions: Record<string, Completion>, points: number, careerSeason?: number) {
+  const completedThrough = challenge.seasonGoals.reduce((last, season) =>
+    season.goals.every((goal) => completions[goal.id]?.completed) ? Math.max(last, season.season) : last, 0);
+  const currentSeason = Math.min(challenge.seasons, Math.max(1, careerSeason ?? completedThrough + 1));
+  const finishedThrough = Math.max(completedThrough, (careerSeason ?? 1) - 1);
+  const playedThrough = Math.max(finishedThrough, ...challenge.seasonGoals.filter((season) =>
+    season.goals.some((goal) => completions[goal.id]?.completed)).map((season) => season.season));
+  const available = challenge.seasonGoals.filter((season) => season.season <= playedThrough)
+    .reduce((total, season) => total + season.goals.reduce((sum, goal) => sum + goal.points, 0), 0);
+  const rank = finishedThrough > 0 && available > 0 ? currentRank(challenge, Math.floor(points / available * challenge.maxPoints)) : undefined;
+  return { currentSeason, available, rank, label: rank?.title ?? `Season ${currentSeason} in progress` };
+}
+/** Format catalogue prose without modifying the supplied definition. */
+export function challengeMoneyText(text: string) {
+  return text.replace(/€(\d+(?:[.,]\d+)?)([MK])/g, (_, amount: string, unit: string) =>
+    `€${amount.replace(",", ".")}${unit.toLowerCase()}`);
+}
+export function challengeSeasonNumber(challenge: Challenge, label: string | null | undefined, fallback = 1) {
+  const firstYear = challenge.seasonGoals[0]?.label.match(/\d+/)?.[0];
+  const year = label?.match(/\d+/)?.[0];
+  return year && firstYear ? Math.min(challenge.seasons, Math.max(1, Number(year) % 100 - Number(firstYear) % 100 + 1)) : fallback;
+}
 export const MAX_UPLOADS = 5;
 export const MAX_IMAGES = 3;

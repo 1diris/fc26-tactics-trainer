@@ -21,7 +21,7 @@ export type ValuationInput = {
   /** Current career values. */
   currentOverall: number | null | undefined;
   currentAge: number | null | undefined;
-  /** Value the user's own import captured, used as fallback. */
+  /** Value from the save: authoritative whenever present, including zero. */
   snapshotValue?: number | null | undefined;
   position?: string | null | undefined;
   fc: FcOriginal | null | undefined;
@@ -146,7 +146,7 @@ export function baselineValue(overall: number): number {
 
 
 /**
- * Deterministic career valuation: start from the original FC 26 value and adjust
+ * Saved career values always win. Only when missing, start from the original FC 26 value and adjust
  * for current OVR, age, remaining potential and position. Same input always
  * yields the same output — no randomness.
  *
@@ -154,6 +154,7 @@ export function baselineValue(overall: number): number {
  * adjusted with the same age and position factors, so a value is always shown.
  */
 export function estimateCareerValue(input: ValuationInput): number | null {
+  if (input.snapshotValue != null) return input.snapshotValue;
   const { fc } = input;
   const baseValue = fc?.value_eur != null && fc.value_eur > 0 ? Number(fc.value_eur) : null;
   const baseOverall = fc?.overall ?? null;
