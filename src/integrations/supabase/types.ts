@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       careers: {
         Row: {
+          badge: Json | null
           club: string
           created_at: string
           current_season_id: string | null
@@ -28,6 +29,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          badge?: Json | null
           club: string
           created_at?: string
           current_season_id?: string | null
@@ -39,6 +41,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          badge?: Json | null
           club?: string
           created_at?: string
           current_season_id?: string | null

@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
 import { mergeImportRows, resolveDrafts, squadForImport } from "@/lib/player-matching";
 import type { FcOriginal } from "@/lib/valuation";
+import { BADGE_ICONS, ownsBadgeImage, type BadgeOverride } from "@/lib/club-identity";
 
 const playerInput = z.object({
   name: z.string().min(1),
@@ -51,7 +52,7 @@ export const listCareers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("careers")
-      .select("id, name, club, league, transfer_budget, current_season_id, created_at")
+      .select("id, name, club, league, transfer_budget, current_season_id, created_at, badge")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
 
@@ -138,6 +139,63 @@ export const deleteCareer = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const badgeInput = z
+  .object({
+    shortName: z.string().trim().min(1).max(24).optional(),
+    code: z.string().regex(/^[A-Z0-9]{3}$/).optional(),
+    primary: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+    secondary: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+    icon: z.enum(["code", ...BADGE_ICONS]).optional(),
+    imagePath: z.string().max(200).optional(),
+  })
+  .strict();
+
+/**
+ * Saves the owner's badge edits for one career, or clears them with null
+ * ("Reset to club default"). Display only: club, league and everything else on
+ * the career stay as they are. Badge images no longer in use are deleted.
+ */
+export const saveCareerBadge = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ careerId: z.string().uuid(), badge: badgeInput.nullable() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: career, error: findError } = await supabase
+      .from("careers")
+      .select("id")
+      .eq("id", data.careerId)
+      .maybeSingle();
+    if (findError) throw new Error(findError.message);
+    if (!career) throw new Error("Career not found.");
+
+    const { badgeImageExists, removeUnusedBadgeImages } = await import("./photo-storage.server");
+    let badge: BadgeOverride | null = null;
+    if (data.badge) {
+      const { shortName, code, primary, secondary, icon, imagePath } = data.badge;
+      const next: BadgeOverride = {};
+      if (shortName !== undefined) next.shortName = shortName;
+      if (code !== undefined) next.code = code;
+      if (primary !== undefined) next.primary = primary.toUpperCase();
+      if (secondary !== undefined) next.secondary = secondary.toUpperCase();
+      if (icon !== undefined) next.icon = icon;
+      if (imagePath !== undefined) {
+        if (!ownsBadgeImage(imagePath, userId, career.id) || !(await badgeImageExists(supabase, imagePath))) {
+          throw new Error("The image could not be saved. Try again.");
+        }
+        next.imagePath = imagePath;
+      }
+      if (Object.keys(next).length > 0) badge = next;
+    }
+
+    const { error } = await supabase.from("careers").update({ badge }).eq("id", career.id);
+    if (error) throw new Error(error.message);
+    // Removed and replaced images go straight away; only the one in use stays.
+    await removeUnusedBadgeImages(supabase, userId, career.id, badge?.imagePath ?? null);
+    return { ok: true };
+  });
+
 export const getCareerData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input))
@@ -145,7 +203,7 @@ export const getCareerData = createServerFn({ method: "GET" })
     const { supabase } = context;
     const { data: career, error } = await supabase
       .from("careers")
-      .select("id, name, club, league, transfer_budget, current_season_id")
+      .select("id, name, club, league, transfer_budget, current_season_id, badge")
       .eq("id", data.careerId)
       .maybeSingle();
     if (error) throw new Error(error.message);

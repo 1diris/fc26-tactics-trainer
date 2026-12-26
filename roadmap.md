@@ -97,6 +97,6 @@
 
 ## Club identity
 - [x] Prepare the complete identity proposal: 96 FC 26 top-five league clubs, 3 additional existing clubs and 2 unresolved career labels; no career changes.
-- [ ] Owner approval of the club identity list.
-- [ ] After approval: automatic badges and short names, original shared icons, My careers Edit/Delete menu and private image overrides with cleanup.
-- [ ] After approval: temporary-career tests at iPhone width for long names, uncertain symbols, oversized/private images, reset and deletion; do not publish.
+- [x] Owner approved the club identity list (26 Dec 2026).
+- [x] Automatic badges and short names, 20 original shared icons, My careers "…" menu with Edit/Delete and private image overrides with clean-up.
+- [x] Temporary-career tests at iPhone width and desktop: long name, club without a symbol, image over 2 MB, two-account privacy, replace/remove/reset, career and account deletion; not published.

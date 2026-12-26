@@ -17,7 +17,16 @@ import { AppHeader } from "@/components/app-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { careersQuery } from "@/lib/career-queries";
 import { createCareer, deleteCareer } from "@/lib/career.functions";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, MoreHorizontal, Plus } from "lucide-react";
+import { CareerBadge, ClubName } from "@/components/club-badge";
+import { EditBadgeDialog } from "@/components/edit-badge-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { clubIdentity } from "@/lib/club-identity";
 
 export const Route = createFileRoute("/_authenticated/karrierer/")({
   staticData: { sitemap: false },
@@ -46,6 +55,8 @@ function CareersPage() {
 
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<{ id: string; club: string } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = careers.find((career) => career.id === editingId) ?? null;
   const [name, setName] = useState("");
   const [club, setClub] = useState("");
   const [league, setLeague] = useState("");
@@ -120,31 +131,46 @@ function CareersPage() {
           </section>
         ) : (
           <ul className="mt-10 border-t border-ov-line">
-            {careers.map((career) => (
-              <li key={career.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center border-b border-ov-line">
-                <Link
-                  to="/karrierer/$id"
-                  params={{ id: career.id }}
-                  className="overview-row flex min-h-[72px] min-w-0 items-center justify-between gap-4 py-3 pr-2 text-[15px]"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{career.club}</span>
-                    <span className="mt-1 block truncate text-[13px] text-ov-muted">
-                      {career.name !== career.club ? career.name : (career.league ?? "Career")} · {career.player_count} players
+            {careers.map((career) => {
+              const identity = clubIdentity(career.club, career.badge);
+              return (
+                <li key={career.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center border-b border-ov-line">
+                  <Link
+                    to="/karrierer/$id"
+                    params={{ id: career.id }}
+                    className="overview-row grid min-h-[72px] min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3 pr-2 text-[15px]"
+                  >
+                    <CareerBadge club={career.club} badge={career.badge} size={40} />
+                    <span className="min-w-0">
+                      <ClubName full={identity.fullName} short={identity.shortName} className="font-medium" />
+                      <span className="mt-1 block truncate text-[13px] text-ov-muted">
+                        {career.name !== career.club ? career.name : (career.league ?? "Career")} · {career.player_count} players
+                      </span>
                     </span>
-                  </span>
-                  <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
-                </Link>
-                <button
-                  type="button"
-                  aria-label={`Delete ${career.club}`}
-                  className="inline-flex size-11 items-center justify-center rounded-xl text-ov-muted transition-colors duration-200 hover:text-ov-danger"
-                  onClick={() => setDeleting({ id: career.id, club: career.club })}
-                >
-                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                </button>
-              </li>
-            ))}
+                    <ArrowRight className="size-4 shrink-0 text-ov-muted" aria-hidden />
+                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`More for ${identity.fullName}`}
+                      className="inline-flex size-11 items-center justify-center rounded-xl text-ov-muted transition-colors duration-200 hover:text-ov-text"
+                    >
+                      <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-[160px]">
+                      <DropdownMenuItem className="min-h-11 text-[15px]" onSelect={() => setEditingId(career.id)}>
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-11 text-[15px] text-ov-danger focus:text-ov-danger"
+                        onSelect={() => setDeleting({ id: career.id, club: career.club })}
+                      >
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              );
+            })}
           </ul>
         )}
       </main>
@@ -190,6 +216,12 @@ function CareersPage() {
           </form>
         </DialogContent>
       </Dialog>
+      <EditBadgeDialog
+        career={editing}
+        onOpenChange={(next) => {
+          if (!next) setEditingId(null);
+        }}
+      />
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(next) => {

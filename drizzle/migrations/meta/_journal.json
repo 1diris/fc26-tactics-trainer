@@ -155,6 +155,20 @@
       "when": 1798314633592,
       "tag": "0021_explicit_token_penalty_function",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798315409098,
+      "tag": "0022_club_badges",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798315810660,
+      "tag": "0023_club_badges_upload_rule",
+      "breakpoints": true
     }
   ]
 }

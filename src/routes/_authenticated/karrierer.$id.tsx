@@ -10,6 +10,8 @@ import {
   Users,
 } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
+import { CareerBadge, ClubName } from "@/components/club-badge";
+import { clubIdentity } from "@/lib/club-identity";
 import {
   Select,
   SelectContent,
@@ -62,6 +64,7 @@ function CareerLayout() {
   const queryClient = useQueryClient();
   const changeSeason = useServerFn(setCurrentSeason);
 
+  const identity = clubIdentity(data.career.club, data.career.badge);
   const seasons = sortedSeasons(data.seasons);
   const activeSeasonId = data.career.current_season_id ?? seasons[0]?.id ?? "";
 
@@ -76,11 +79,14 @@ function CareerLayout() {
       <div className="border-b border-ov-line bg-ov-bg font-body">
         <div className="mx-auto max-w-[1200px] px-5 pt-6 pb-6 sm:pb-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
-            <div className="min-w-0">
-              <p className="text-[13px] text-ov-muted">{data.career.league ?? "Career"}</p>
-              <h1 className="mt-1 truncate font-tight text-3xl font-bold tracking-[-0.03em] text-ov-text sm:text-[40px] sm:leading-[1.1]">
-                {data.career.club}
-              </h1>
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+              <CareerBadge club={data.career.club} badge={data.career.badge} size={44} />
+              <div className="min-w-0">
+                <p className="text-[13px] text-ov-muted">{data.career.league ?? "Career"}</p>
+                <h1 className="mt-1 font-tight text-3xl font-bold tracking-[-0.03em] text-ov-text sm:text-[40px] sm:leading-[1.1]">
+                  <ClubName full={identity.fullName} short={identity.shortName} />
+                </h1>
+              </div>
             </div>
             {seasons.length > 0 && (
               <div className="w-[140px] sm:w-[160px]">
