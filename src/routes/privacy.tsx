@@ -39,7 +39,7 @@ function PrivacyPage() {
         <h1 className="text-[26px] font-normal tracking-[-0.03em]">
           Privacy Policy
         </h1>
-        <p className="mt-2 text-[13px] text-ov-muted">Last updated: 22 September 2026</p>
+        <p className="mt-2 text-[13px] text-ov-muted">Last updated: 27 December 2026</p>
 
         <div className="mt-10 space-y-10">
           <div className="border-t border-ov-line pt-6">
@@ -84,6 +84,37 @@ function PrivacyPage() {
           </section>
 
           <section className="border-t border-ov-line pt-6">
+            <h2 className="text-[17px] font-medium text-ov-text">Website analytics and cookies</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-ov-muted">
+              Lovable's analytics uses no cookies, stores nothing on your device, doesn't keep IP
+              addresses and doesn't identify you. It records the pages visited, where you came
+              from, your country, browser, operating system and device type, how long you stay,
+              how fast pages load, errors, and which buttons and links you click. Detailed data is
+              kept for 90 days and daily summaries for a year. Lovable collects this data for us.{" "}
+              <a
+                className="text-ov-text underline"
+                href="https://lovable.dev/privacy"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Lovable's privacy policy
+              </a>{" "}
+              explains how it handles it.
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-ov-muted">
+              We record clicks and other actions for every visitor, unless your browser sends a
+              Global Privacy Control signal. We count basic visit statistics for every visitor:
+              pages visited, time on page, page speed and errors. This uses no cookies and doesn't
+              identify you.
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-ov-muted">
+              Our hosting provider sets one strictly necessary cookie. It makes sure every page you
+              load comes from the same version of the site. It holds no information about you and
+              expires within 7 days.
+            </p>
+          </section>
+
+          <section className="border-t border-ov-line pt-6">
             <h2 className="text-[17px] font-medium text-ov-text">Your rights (GDPR)</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ov-muted">
               You can request access to, correction of, or deletion of your data at any time by
@@ -100,6 +131,13 @@ function PrivacyPage() {
             <p className="mt-3 text-[15px] leading-relaxed text-ov-muted">
               We keep your account data as long as your account is active. You can request full
               deletion at any time.
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-ov-muted">
+              When you delete a career, it is kept in 'Recently deleted' for 7 days so you can
+              restore it. After that, the career and its photos are permanently deleted
+              automatically, no later than 8 days after you deleted it. You can delete it
+              immediately with 'Delete now'. Deleting your account removes all careers, including
+              recently deleted ones, and all photos at once.
             </p>
           </section>
 
