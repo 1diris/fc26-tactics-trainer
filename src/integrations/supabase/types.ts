@@ -293,15 +293,18 @@ export type Database = {
         Row: {
           auto_delete_from: string
           id: boolean
+          old_photos_counted_from: string | null
         }
         ComputedFields: never
         Insert: {
           auto_delete_from: string
           id?: boolean
+          old_photos_counted_from?: string | null
         }
         Update: {
           auto_delete_from?: string
           id?: boolean
+          old_photos_counted_from?: string | null
         }
         Relationships: []
       }

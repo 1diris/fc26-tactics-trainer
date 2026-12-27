@@ -197,6 +197,13 @@
       "when": 1798408888604,
       "tag": "0027_recently_deleted_careers",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798411533931,
+      "tag": "0028_old_photos_join_retention",
+      "breakpoints": true
     }
   ]
 }

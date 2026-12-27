@@ -76,9 +76,12 @@ function PrivacyPage() {
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-ov-muted">
               <li>Supabase: hosts our database, authentication and file storage.</li>
               <li>
-                An AI provider processes uploaded screenshots to extract data. We aim to delete the
-                original screenshot once extraction is confirmed, keeping only the structured data
-                you approved.
+                An AI provider processes uploaded screenshots to extract data. Squad photos are
+                deleted when you save the import. Photos from unsaved, skipped or failed imports
+                are deleted automatically after 7 days, no later than 8 days after upload.
+                Challenge screenshots are deleted as soon as they have been read clearly, and
+                otherwise within the same time limit. We keep only the structured data you
+                approved.
               </li>
             </ul>
           </section>
