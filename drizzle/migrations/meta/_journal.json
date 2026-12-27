@@ -190,6 +190,13 @@
       "when": 1798407353915,
       "tag": "0026_club_name_backup_and_plain_search",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798408888604,
+      "tag": "0027_recently_deleted_careers",
+      "breakpoints": true
     }
   ]
 }

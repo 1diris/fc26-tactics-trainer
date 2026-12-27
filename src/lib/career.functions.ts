@@ -217,21 +217,73 @@ export const createCareer = createServerFn({ method: "POST" })
     return { careerId: row.career_id, seasonId: row.season_id, playerCount: squad.length };
   });
 
+const careerIdInput = (input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input);
+
+/** What the delete confirmation shows: players, stored photos and linked challenges. */
+export const getCareerDeleteSummary = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(careerIdInput)
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase.rpc("career_delete_summary", { p_career_id: data.careerId });
+    if (error) throw new Error(error.message);
+    const row = rows?.[0];
+    if (!row) throw new Error("Career not found.");
+    let challenges: string[] = [];
+    if (row.challenge_ids.length > 0) {
+      const { accessibleChallenges } = await import("./challenges/private.server");
+      const titles = new Map((await accessibleChallenges(context.supabase)).map((challenge) => [challenge.id, challenge.title]));
+      challenges = row.challenge_ids.map((id) => titles.get(id) ?? "Challenge");
+    }
+    return { players: row.players, photos: row.photos, challenges };
+  });
+
+/** Moves a career to "Recently deleted"; nothing is removed until 7 days pass or "Delete now". */
 export const deleteCareer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input))
+  .inputValidator(careerIdInput)
   .handler(async ({ data, context }) => {
-    const { data: career, error: findError } = await context.supabase
-      .from("careers")
-      .select("id")
-      .eq("id", data.careerId)
-      .maybeSingle();
-    if (findError) throw new Error(findError.message);
-    if (!career) throw new Error("Career not found.");
+    const { error } = await context.supabase.rpc("soft_delete_career", { p_career_id: data.careerId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const listDeletedCareers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("deleted_careers");
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((career) => ({
+      id: career.id,
+      name: career.name,
+      club: career.club,
+      league: career.league,
+      badge: career.badge,
+      deletedAt: career.deleted_at,
+      playerCount: career.player_count,
+    }));
+  });
+
+export const restoreCareer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(careerIdInput)
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc("restore_career", { p_career_id: data.careerId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Permanently deletes a career from "Recently deleted", its stored photos first. */
+export const deleteCareerNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(careerIdInput)
+  .handler(async ({ data, context }) => {
+    const { data: deleted, error: listError } = await context.supabase.rpc("deleted_careers");
+    if (listError) throw new Error(listError.message);
+    if (!(deleted ?? []).some((career) => career.id === data.careerId)) throw new Error("Career not found.");
     // The career's uploaded photos go first, so none are left behind.
     const { removeOwnPhotos } = await import("./photo-storage.server");
-    await removeOwnPhotos(context.supabase, career.id);
-    const { error } = await context.supabase.from("careers").delete().eq("id", data.careerId);
+    await removeOwnPhotos(context.supabase, data.careerId);
+    const { error } = await context.supabase.rpc("purge_career", { p_career_id: data.careerId });
     if (error) throw new Error(error.message);
     return { ok: true };
   });

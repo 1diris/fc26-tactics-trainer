@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { listCareers, listClubs, getCareerData, getStartingSquadOffer, getPlayerHistory, listSeasonSummaries } from "./career.functions";
+import { listCareers, listDeletedCareers, getCareerDeleteSummary, listClubs, getCareerData, getStartingSquadOffer, getPlayerHistory, listSeasonSummaries } from "./career.functions";
 import { getImportBatch, listImports } from "./import.functions";
 import { listYouthPlayers } from "./youth.functions";
 import { getTactic } from "./tactics.functions";
@@ -20,6 +20,23 @@ export const careersQuery = () =>
     queryFn: () => listCareers(),
     staleTime: FRESH,
     gcTime: KEEP,
+  });
+
+/** Careers in "Recently deleted"; refreshed together with the career list. */
+export const deletedCareersQuery = () =>
+  queryOptions({
+    queryKey: ["careers", "deleted"],
+    queryFn: () => listDeletedCareers(),
+    staleTime: FRESH,
+    gcTime: KEEP,
+  });
+
+/** What a career holds, asked for when its delete confirmation opens. */
+export const careerDeleteSummaryQuery = (careerId: string) =>
+  queryOptions({
+    queryKey: ["careers", "delete-summary", careerId],
+    queryFn: () => getCareerDeleteSummary({ data: { careerId } }),
+    staleTime: 0,
   });
 
 /** Clubs a career can start from; the list rarely changes. */

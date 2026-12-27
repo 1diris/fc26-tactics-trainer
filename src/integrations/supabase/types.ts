@@ -20,6 +20,8 @@ export type Database = {
           club: string
           created_at: string
           current_season_id: string | null
+          deleted_at: string | null
+          deleted_challenge_ids: string[]
           id: string
           league: string | null
           name: string
@@ -34,6 +36,8 @@ export type Database = {
           club: string
           created_at?: string
           current_season_id?: string | null
+          deleted_at?: string | null
+          deleted_challenge_ids?: string[]
           id?: string
           league?: string | null
           name: string
@@ -47,6 +51,8 @@ export type Database = {
           club?: string
           created_at?: string
           current_season_id?: string | null
+          deleted_at?: string | null
+          deleted_challenge_ids?: string[]
           id?: string
           league?: string | null
           name?: string
@@ -814,6 +820,14 @@ export type Database = {
         Returns: number
       }
       can_access_challenge: { Args: { p_id: string }; Returns: boolean }
+      career_delete_summary: {
+        Args: { p_career_id: string }
+        Returns: {
+          challenge_ids: string[]
+          photos: number
+          players: number
+        }[]
+      }
       change_challenge_extras: {
         Args: { p_action: string; p_challenge_id: string; p_payload?: Json }
         Returns: Json
@@ -870,6 +884,18 @@ export type Database = {
           season_id: string
         }[]
       }
+      deleted_careers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          badge: Json
+          club: string
+          deleted_at: string
+          id: string
+          league: string
+          name: string
+          player_count: number
+        }[]
+      }
       dispatch_screenshot_imports: {
         Args: { p_career_id: string }
         Returns: undefined
@@ -885,6 +911,13 @@ export type Database = {
           p_season_id: string
         }
         Returns: string[]
+      }
+      expired_career_photos: {
+        Args: { p_days: number; p_limit?: number }
+        Returns: {
+          bucket: string
+          path: string
+        }[]
       }
       fc_club_list: {
         Args: Record<PropertyKey, never>
@@ -928,10 +961,12 @@ export type Database = {
           path: string
         }[]
       }
+      purge_career: { Args: { p_career_id: string }; Returns: undefined }
       reserve_challenge_verification: {
         Args: { p_challenge_id: string; p_goal_id: string; p_paths: string[] }
         Returns: string
       }
+      restore_career: { Args: { p_career_id: string }; Returns: undefined }
       retry_screenshot_imports: {
         Args: { p_ids: string[]; p_origin: string }
         Returns: string
@@ -940,6 +975,7 @@ export type Database = {
         Args: { p_origin: string }
         Returns: string
       }
+      soft_delete_career: { Args: { p_career_id: string }; Returns: undefined }
       stale_career_photos: {
         Args: { p_days: number; p_limit?: number }
         Returns: {

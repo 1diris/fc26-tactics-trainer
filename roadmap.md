@@ -109,3 +109,9 @@
 - [x] Loans: no loan data is added (owner's decision); the note says so, and "Add player" on Squad copies a database player into the career with an optional On loan mark.
 - [x] 21 broken club names repaired (563 players, backup kept, IDs unchanged); search works with and without special characters; player names had none broken.
 - [x] Career count 13 → 12 explained: one career was deleted through the live app's own Delete on 26 Dec 2026 22:57 UTC, not by testing.
+
+## Safer career deletion
+- [x] Divider and red "Delete" in the "…" menu; confirmation with name, players, photos and linked challenge; "Delete career" with Cancel as default.
+- [x] "Recently deleted" for 7 days with "Restore" and "Delete now"; automatic permanent deletion by the daily clean-up; hidden everywhere else.
+- [x] Tested on a temporary account (delete, restore, delete now, automatic deletion, account deletion); test data removed; not published.
+- [ ] Privacy text for the 7-day period: wording shown to the owner, waiting for approval.

@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { PHOTO_RETENTION_DAYS, photoDeleteDue } from "@/lib/photo-retention";
+import { CAREER_RESTORE_DAYS } from "@/lib/career-trash";
 
 /**
  * Daily clean-up, called by the scheduler: deletes the original photos of
  * saved imports and of challenge screenshots already read, when they are still
  * stored, and every other photo after 7 days. The data read from them is kept.
+ * Careers deleted more than 7 days ago are then permanently deleted, their
+ * stored photos first.
  */
 export const Route = createFileRoute("/api/public/jobs/delete-old-photos")({
   staticData: { sitemap: false },
@@ -43,7 +46,15 @@ export const Route = createFileRoute("/api/public/jobs/delete-old-photos")({
           console.error("[photos] clean-up failed", cause instanceof Error ? cause.message : cause);
           return new Response("Server error", { status: 500 });
         }
-        return Response.json({ deleted: paths.length + challengePaths.length });
+        let careers = 0;
+        try {
+          const { purgeExpiredCareers } = await import("@/lib/career-trash.server");
+          careers = await purgeExpiredCareers(supabaseAdmin, CAREER_RESTORE_DAYS, now);
+        } catch (cause) {
+          console.error("[careers] clean-up failed", cause instanceof Error ? cause.message : cause);
+          return new Response("Server error", { status: 500 });
+        }
+        return Response.json({ deleted: paths.length + challengePaths.length, careers });
       },
     },
   },
