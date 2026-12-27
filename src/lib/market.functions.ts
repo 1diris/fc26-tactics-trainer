@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { nameFit } from "@/lib/fc-auto-match";
+import { foldText } from "@/lib/fold-text";
+import type { Json } from "@/integrations/supabase/types";
 import { normalizePosition } from "@/lib/football";
 import { MARKET_SORT_KEYS, RANKED_PRESETS } from "@/lib/market-sort";
 import {
@@ -78,12 +80,9 @@ export const searchMarketPlayers = createServerFn({ method: "POST" })
       let query = start;
       const term = data.query?.trim();
       if (term) {
-        const escaped = term.replace(/[%,()]/g, " ").trim();
-        if (escaped) {
-          query = query.or(
-            `short_name.ilike.%${escaped}%,long_name.ilike.%${escaped}%,club_name.ilike.%${escaped}%`,
-          );
-        }
+        // Plain letters on both sides, so "Poznan" finds "Poznań" and the reverse.
+        const escaped = foldText(term).replace(/[%,()]/g, " ").trim();
+        if (escaped) query = query.or(`search_text.ilike.%${escaped}%`);
       }
       if (data.positions && data.positions.length > 0) {
         query = query.overlaps("positions", data.positions);
@@ -324,6 +323,8 @@ export const signMarketPlayer = createServerFn({ method: "POST" })
         fcPlayerId: z.string().uuid(),
         fee: z.number().min(0).nullable().optional(),
         shirtNumber: z.number().int().min(1).max(99).nullable().optional(),
+        /** Set from "Add player": marks the player as out on loan this season. */
+        onLoan: z.boolean().optional(),
       })
       .parse(input),
   )
@@ -394,6 +395,19 @@ export const signMarketPlayer = createServerFn({ method: "POST" })
       playerId = inserted.id;
     }
 
+    // The loan mark is added to what the season already holds, never replacing it.
+    let stats: Record<string, Json | undefined> | null = null;
+    if (data.onLoan !== undefined) {
+      const { data: current } = await supabase
+        .from("player_snapshots")
+        .select("stats")
+        .eq("player_id", playerId)
+        .eq("season_id", data.seasonId)
+        .maybeSingle();
+      const held = current?.stats;
+      stats = { ...(held && typeof held === "object" && !Array.isArray(held) ? held : {}), on_loan: data.onLoan };
+    }
+
     const { error: snapshotError } = await supabase.from("player_snapshots").upsert(
       {
         player_id: playerId,
@@ -407,6 +421,7 @@ export const signMarketPlayer = createServerFn({ method: "POST" })
         market_value: fc.value_eur,
         wage: fc.wage_eur,
         contract_until: fc.contract_until != null ? String(fc.contract_until) : null,
+        ...(stats ? { stats } : {}),
       },
       { onConflict: "player_id,season_id" },
     );

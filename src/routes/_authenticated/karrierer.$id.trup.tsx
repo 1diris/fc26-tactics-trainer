@@ -4,7 +4,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUpNarrowWide, ArrowUpRight, ChevronDown, Search, SlidersHorizontal, Upload } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUpNarrowWide, ArrowUpRight, ChevronDown, Search, SlidersHorizontal, Upload, UserPlus } from "lucide-react";
 import { careerDataQuery } from "@/lib/career-queries";
 import {
   averageOf,
@@ -22,6 +22,7 @@ import { reviewFlags } from "@/lib/fc-auto-match";
 import { FcMatchDialog } from "@/components/fc-match-dialog";
 import { SellPlayerDialog } from "@/components/sell-player-dialog";
 import { EmptySquad } from "@/components/empty-squad";
+import { AddPlayerDialog } from "@/components/add-player-dialog";
 import { STARTING_SQUAD_NOTE } from "@/lib/starting-squad";
 import { PlayerAvatar } from "@/components/player-avatar";
 
@@ -154,6 +155,7 @@ function SquadPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [matchTarget, setMatchTarget] = useState<SquadRow | null>(null);
   const [sellTarget, setSellTarget] = useState<SquadRow | null>(null);
+  const [addingPlayer, setAddingPlayer] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<SortKey[]>([]);
   useEffect(() => {
@@ -685,7 +687,25 @@ function SquadPage() {
         <p className="border-t border-ov-line py-4 text-[15px] text-ov-muted">Wages / week <span className="ml-2 tabular-nums text-ov-text">{formatMoney(all.reduce((sum, row) => sum + (row.current?.wage ?? 0), 0) || null)}</span></p>
       </details>
 
-      {data.career.starting_squad_at && <p className="text-[13px] leading-snug text-ov-muted">{STARTING_SQUAD_NOTE}</p>}
+      {data.career.starting_squad_at && (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+          <p className="min-w-0 text-[13px] leading-snug text-ov-muted">{STARTING_SQUAD_NOTE}</p>
+          <button
+            type="button"
+            onClick={() => setAddingPlayer(true)}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-ov-line px-4 text-[15px] text-ov-text transition-colors duration-200 hover:bg-ov-card"
+          >
+            <UserPlus className="size-4 text-ov-muted" strokeWidth={1.75} aria-hidden /> Add player
+          </button>
+        </div>
+      )}
+      <AddPlayerDialog
+        careerId={id}
+        seasonId={activeSeason?.id ?? null}
+        ownedFcIds={data.players.flatMap((player) => (player.fc_player_id ? [player.fc_player_id] : []))}
+        open={addingPlayer}
+        onOpenChange={setAddingPlayer}
+      />
 
       <Dialogs
         careerId={id}

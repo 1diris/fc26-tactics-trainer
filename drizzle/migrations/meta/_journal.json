@@ -183,6 +183,13 @@
       "when": 1798405316916,
       "tag": "0025_league_countries_and_starting_squad_later",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798407353915,
+      "tag": "0026_club_name_backup_and_plain_search",
+      "breakpoints": true
     }
   ]
 }

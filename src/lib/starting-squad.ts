@@ -1,4 +1,5 @@
 import { clubIdentity } from "./club-identity";
+import { foldText } from "./fold-text";
 
 /** A club in the shared player database that a career can start from. */
 export type StartingClub = {
@@ -11,7 +12,8 @@ export type StartingClub = {
 };
 
 /** Shown wherever a starting squad is offered or in use. */
-export const STARTING_SQUAD_NOTE = "Starting squad from FC 26, data from August 2026. Your save may differ slightly.";
+export const STARTING_SQUAD_NOTE =
+  "Starting squad from FC 26, data from August 2026. Your save may differ slightly. Players out on loan may be missing, and loaned-in players are not marked.";
 export const INCOMPLETE_SQUAD = "Squad may be incomplete";
 
 /** Fewer than 18 players or fewer than 2 goalkeepers: the user is told and offered photo import. */
@@ -109,10 +111,7 @@ export function startingSquadRows(players: FcSquadPlayer[], startYear: number | 
 }
 
 function fold(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+  return foldText(text)
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }

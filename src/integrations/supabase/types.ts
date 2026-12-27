@@ -158,6 +158,28 @@ export type Database = {
           },
         ]
       }
+      fc_club_name_backup: {
+        Row: {
+          backed_up_at: string
+          fc_player_id: string
+          new_club_name: string
+          old_club_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          backed_up_at?: string
+          fc_player_id: string
+          new_club_name: string
+          old_club_name: string
+        }
+        Update: {
+          backed_up_at?: string
+          fc_player_id?: string
+          new_club_name?: string
+          old_club_name?: string
+        }
+        Relationships: []
+      }
       fc_players: {
         Row: {
           age: number | null
@@ -183,6 +205,7 @@ export type Database = {
           potential: number | null
           preferred_foot: string | null
           release_clause_eur: number | null
+          search_text: string | null
           shooting: number | null
           short_name: string
           skill_moves: number | null
@@ -216,6 +239,7 @@ export type Database = {
           potential?: number | null
           preferred_foot?: string | null
           release_clause_eur?: number | null
+          search_text?: never
           shooting?: number | null
           short_name: string
           skill_moves?: number | null
@@ -248,6 +272,7 @@ export type Database = {
           potential?: number | null
           preferred_foot?: string | null
           release_clause_eur?: number | null
+          search_text?: never
           shooting?: number | null
           short_name?: string
           skill_moves?: number | null
@@ -895,6 +920,7 @@ export type Database = {
         }[]
       }
       fix_mojibake: { Args: { t: string }; Returns: string }
+      fold_text: { Args: { p: string }; Returns: string }
       own_photo_paths: {
         Args: { p_career_id?: string }
         Returns: {

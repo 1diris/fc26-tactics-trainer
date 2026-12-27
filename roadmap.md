@@ -65,7 +65,7 @@
 - [x] Delete photos with a career and everything with an account; "Delete account" in the Account menu.
 - [x] Remove metadata before upload; two-account access test passed.
 - [x] Challenge screenshots: deleted once read with a result, otherwise after 7 days; two-account test repeated.
-- [ ] Old photos (165 squad photos, 1 challenge photo): delete only after the user approves.
+- [ ] Old photos (126 squad photos after the owner deleted a career, 1 challenge photo): delete only after the user approves.
 - [ ] Privacy page: draft written; publish only after the user approves the text and settles the unverified points.
 
 ## Saved values and challenge fixes
@@ -106,4 +106,6 @@
 - [x] New accounts open "New career" directly; tested with a new account and a same-club second career.
 - [x] "Already playing" confirmed as the second choice.
 - [x] Step 2: leagues separated by country (shown in club search and the Transfers league filter), "Squad may be incomplete" rule, starting-squad note, and the two empty-squad buttons on Overview, Squad and Tactics; tested with temporary accounts, test data removed; not published.
-- [ ] Loans: the player database has no parent-club data, so loaned players cannot be placed or marked; waits on the user's decision.
+- [x] Loans: no loan data is added (owner's decision); the note says so, and "Add player" on Squad copies a database player into the career with an optional On loan mark.
+- [x] 21 broken club names repaired (563 players, backup kept, IDs unchanged); search works with and without special characters; player names had none broken.
+- [x] Career count 13 → 12 explained: one career was deleted through the live app's own Delete on 26 Dec 2026 22:57 UTC, not by testing.
