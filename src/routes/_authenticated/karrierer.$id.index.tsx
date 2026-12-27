@@ -2,6 +2,7 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { ArrowRight, Upload } from "lucide-react";
+import { EmptySquad } from "@/components/empty-squad";
 import { CareerChallengeCard } from "@/components/career-challenge-card";
 import { careerDataQuery, savedLineupQuery } from "@/lib/career-queries";
 import { averageOf, buildSquad, sortedSeasons, isContractExpiring, seasonStartYear, squadHeadline } from "@/lib/squad";
@@ -38,6 +39,14 @@ function CareerOverview() {
   const savedLineup = useQuery(savedLineupQuery(id, activeSeasonId));
   const saved = useMemo(() => savedPositions(savedLineup.data), [savedLineup.data]);
   const needs = useMemo(() => analyseSquadNeeds(allRows, startYear, saved), [allRows, startYear, saved]);
+
+  if (data.players.length === 0) {
+    return (
+      <div className="minimal-overview">
+        <EmptySquad careerId={id} />
+      </div>
+    );
+  }
 
   if (rows.length === 0) {
     return (

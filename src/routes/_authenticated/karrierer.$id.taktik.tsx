@@ -47,6 +47,7 @@ import {
   type SlotRole,
 } from "@/lib/roles";
 import { decodeTactic, encodeTactic } from "@/lib/tactic-code";
+import { EmptySquad } from "@/components/empty-squad";
 import { emptyPositions, lineupAverageAge, lineupLineAverages, suggestLineup, type LineupSuggestion } from "@/lib/lineup";
 import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS, savedPositions } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
@@ -524,7 +525,9 @@ function TacticsPage() {
         </div>
       </section>
 
-      {rows.length === 0 && (
+      {data.players.length === 0 && <EmptySquad careerId={id} />}
+
+      {rows.length === 0 && data.players.length > 0 && (
         <p className="text-[15px] text-ov-muted">
           Import your squad first, then you can place the players on the pitch.
         </p>

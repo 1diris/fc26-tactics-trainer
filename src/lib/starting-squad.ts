@@ -1,7 +1,49 @@
 import { clubIdentity } from "./club-identity";
 
 /** A club in the shared player database that a career can start from. */
-export type StartingClub = { club: string; league: string | null; players: number };
+export type StartingClub = {
+  club: string;
+  league: string | null;
+  /** Country of the league, so leagues that share a name are told apart. */
+  country: string | null;
+  players: number;
+  goalkeepers: number;
+};
+
+/** Shown wherever a starting squad is offered or in use. */
+export const STARTING_SQUAD_NOTE = "Starting squad from FC 26, data from August 2026. Your save may differ slightly.";
+export const INCOMPLETE_SQUAD = "Squad may be incomplete";
+
+/** Fewer than 18 players or fewer than 2 goalkeepers: the user is told and offered photo import. */
+export function squadMayBeIncomplete(club: { players: number; goalkeepers: number }): boolean {
+  return club.players > 0 && (club.players < 18 || club.goalkeepers < 2);
+}
+
+/** "Bundesliga · Austria": a league is always named with its country. */
+export function leagueLabel(league: string | null, country: string | null): string {
+  return [league, country].filter((part): part is string => !!part).join(" · ");
+}
+
+/**
+ * The database club a career's club text stands for: the same name (in the
+ * career's league when several share it), else the same club identity. Null
+ * when none or more than one fits, so a squad is never loaded on a guess.
+ */
+export function matchStartingClub(clubs: StartingClub[], club: string, league: string | null): StartingClub | null {
+  const wanted = club.trim().toLowerCase();
+  if (!wanted) return null;
+  const withSquad = clubs.filter((entry) => entry.players > 0);
+  const pick = (found: StartingClub[]): StartingClub | null => {
+    if (found.length === 1) return found[0] ?? null;
+    const inLeague = found.filter((entry) => !!league && entry.league?.toLowerCase() === league.trim().toLowerCase());
+    return inLeague.length === 1 ? (inLeague[0] ?? null) : null;
+  };
+  const sameName = withSquad.filter((entry) => entry.club.toLowerCase() === wanted);
+  if (sameName.length > 0) return pick(sameName);
+  const identity = clubIdentity(club);
+  if (!identity.known) return null;
+  return pick(withSquad.filter((entry) => clubIdentity(entry.club).fullName === identity.fullName));
+}
 
 export type FcSquadPlayer = {
   id: string;

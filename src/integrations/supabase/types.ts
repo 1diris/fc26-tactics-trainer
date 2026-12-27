@@ -23,6 +23,7 @@ export type Database = {
           id: string
           league: string | null
           name: string
+          starting_squad_at: string | null
           transfer_budget: number | null
           updated_at: string
           user_id: string
@@ -36,6 +37,7 @@ export type Database = {
           id?: string
           league?: string | null
           name: string
+          starting_squad_at?: string | null
           transfer_budget?: number | null
           updated_at?: string
           user_id: string
@@ -48,6 +50,7 @@ export type Database = {
           id?: string
           league?: string | null
           name?: string
+          starting_squad_at?: string | null
           transfer_budget?: number | null
           updated_at?: string
           user_id?: string
@@ -167,6 +170,7 @@ export type Database = {
           face_url: string | null
           height_cm: number | null
           id: string
+          league_country: string | null
           league_level: number | null
           league_name: string | null
           long_name: string | null
@@ -199,6 +203,7 @@ export type Database = {
           face_url?: string | null
           height_cm?: number | null
           id?: string
+          league_country?: string | null
           league_level?: number | null
           league_name?: string | null
           long_name?: string | null
@@ -230,6 +235,7 @@ export type Database = {
           face_url?: string | null
           height_cm?: number | null
           id?: string
+          league_country?: string | null
           league_level?: number | null
           league_name?: string | null
           long_name?: string | null
@@ -778,6 +784,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_starting_squad: {
+        Args: { p_career_id: string; p_players: Json; p_season_id: string }
+        Returns: number
+      }
       can_access_challenge: { Args: { p_id: string }; Returns: boolean }
       change_challenge_extras: {
         Args: { p_action: string; p_challenge_id: string; p_payload?: Json }
@@ -851,6 +861,16 @@ export type Database = {
         }
         Returns: string[]
       }
+      fc_club_list: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          club_name: string
+          country: string
+          goalkeepers: number
+          league_name: string
+          players: number
+        }[]
+      }
       fc_clubs: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -862,6 +882,14 @@ export type Database = {
       fc_league_names: {
         Args: Record<PropertyKey, never>
         Returns: {
+          league_level: number
+          league_name: string
+        }[]
+      }
+      fc_leagues: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          country: string
           league_level: number
           league_name: string
         }[]

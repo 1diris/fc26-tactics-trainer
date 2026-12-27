@@ -104,4 +104,6 @@
 ## Starting squad for every new career
 - [x] New career: choose club → "Just starting" → full squad loaded → Overview; photos optional; save name; never overwrites an existing career.
 - [x] New accounts open "New career" directly; tested with a new account and a same-club second career.
-- [ ] Second choice next to "Just starting" ("Already playing", empty squad) awaits the user's answer.
+- [x] "Already playing" confirmed as the second choice.
+- [x] Step 2: leagues separated by country (shown in club search and the Transfers league filter), "Squad may be incomplete" rule, starting-squad note, and the two empty-squad buttons on Overview, Squad and Tactics; tested with temporary accounts, test data removed; not published.
+- [ ] Loans: the player database has no parent-club data, so loaned players cannot be placed or marked; waits on the user's decision.

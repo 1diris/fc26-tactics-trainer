@@ -21,6 +21,8 @@ import { autoMatchSquad } from "@/lib/fc-match.functions";
 import { reviewFlags } from "@/lib/fc-auto-match";
 import { FcMatchDialog } from "@/components/fc-match-dialog";
 import { SellPlayerDialog } from "@/components/sell-player-dialog";
+import { EmptySquad } from "@/components/empty-squad";
+import { STARTING_SQUAD_NOTE } from "@/lib/starting-squad";
 import { PlayerAvatar } from "@/components/player-avatar";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/trup")({
@@ -373,6 +375,8 @@ function SquadPage() {
   const activeFilters =
     (group !== "alle" ? 1 : 0) + (ageMin || ageMax ? 1 : 0) + (ovrMin || ovrMax ? 1 : 0);
 
+  if (data.players.length === 0) return <EmptySquad careerId={id} />;
+
   if (all.length === 0) {
     return (
       <section className="py-8 text-ov-text">
@@ -680,6 +684,8 @@ function SquadPage() {
         </div>
         <p className="border-t border-ov-line py-4 text-[15px] text-ov-muted">Wages / week <span className="ml-2 tabular-nums text-ov-text">{formatMoney(all.reduce((sum, row) => sum + (row.current?.wage ?? 0), 0) || null)}</span></p>
       </details>
+
+      {data.career.starting_squad_at && <p className="text-[13px] leading-snug text-ov-muted">{STARTING_SQUAD_NOTE}</p>}
 
       <Dialogs
         careerId={id}

@@ -29,6 +29,8 @@ const searchInput = z.object({
   minAge: z.number().int().min(14).max(80).nullable().optional(),
   maxAge: z.number().int().min(14).max(80).nullable().optional(),
   league: z.string().max(80).nullable().optional(),
+  /** Country of the chosen league: "Bundesliga" exists in Germany and Austria. */
+  leagueCountry: z.string().max(80).nullable().optional(),
   minValue: z.number().min(0).nullable().optional(),
   maxValue: z.number().min(0).nullable().optional(),
   minWage: z.number().min(0).nullable().optional(),
@@ -93,6 +95,7 @@ export const searchMarketPlayers = createServerFn({ method: "POST" })
       if (data.minAge != null) query = query.gte("age", data.minAge);
       if (data.maxAge != null) query = query.lte("age", data.maxAge);
       if (data.league) query = query.eq("league_name", data.league);
+      if (data.league && data.leagueCountry) query = query.eq("league_country", data.leagueCountry);
       if (data.minValue != null) query = query.gte("value_eur", data.minValue);
       if (data.maxValue != null) query = query.lte("value_eur", data.maxValue);
       if (data.minWage != null) query = query.gte("wage_eur", data.minWage);
@@ -204,24 +207,15 @@ export const listLeagues = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     // A grouped lookup in the database instead of scanning every player row.
-    const { data, error } = await (
-      context.supabase.rpc as unknown as (
-        fn: string,
-      ) => Promise<{
-        data: { league_name: string | null; league_level: number | null }[] | null;
-        error: { message: string } | null;
-      }>
-    )("fc_league_names");
+    const { data, error } = await context.supabase.rpc("fc_leagues");
     if (error) throw new Error(error.message);
-    const seen = new Map<string, number>();
-    for (const row of data ?? []) {
-      if (row.league_name && !seen.has(row.league_name)) {
-        seen.set(row.league_name, row.league_level ?? 99);
-      }
-    }
-    return [...seen.entries()]
-      .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
-      .map(([name]) => name);
+    return (data ?? [])
+      .map((row) => ({ name: row.league_name, country: row.country ?? null, level: row.league_level ?? 99 }))
+      .sort(
+        (a, b) =>
+          a.level - b.level || a.name.localeCompare(b.name) || (a.country ?? "").localeCompare(b.country ?? ""),
+      )
+      .map(({ name, country }) => ({ name, country }));
   });
 
 export const listTransferTargets = createServerFn({ method: "GET" })

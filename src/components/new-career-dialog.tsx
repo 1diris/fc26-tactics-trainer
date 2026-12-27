@@ -11,7 +11,15 @@ import { ClubBadge } from "@/components/club-badge";
 import { clubsQuery } from "@/lib/career-queries";
 import { createCareer } from "@/lib/career.functions";
 import { clubIdentity } from "@/lib/club-identity";
-import { searchClubs, suggestSaveName, type StartingClub } from "@/lib/starting-squad";
+import {
+  INCOMPLETE_SQUAD,
+  STARTING_SQUAD_NOTE,
+  leagueLabel,
+  searchClubs,
+  squadMayBeIncomplete,
+  suggestSaveName,
+  type StartingClub,
+} from "@/lib/starting-squad";
 
 type Props = {
   open: boolean;
@@ -41,6 +49,7 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
   const typed = query.trim();
   const exact = matches.some((club) => club.club.toLowerCase() === typed.toLowerCase());
   const hasSquad = (chosen?.players ?? 0) > 0;
+  const incomplete = chosen !== null && squadMayBeIncomplete(chosen);
   const sameClub =
     chosen === null
       ? 0
@@ -68,6 +77,7 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
           name: name.trim() || suggestSaveName(chosen.club, careers),
           club: chosen.club,
           ...(chosen.league ? { league: chosen.league } : {}),
+          ...(chosen.country ? { country: chosen.country } : {}),
           seasonLabel: seasonLabel.trim(),
           startingSquad: withSquad,
         },
@@ -77,13 +87,18 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
       void queryClient.invalidateQueries({ queryKey: ["careers"] });
       onOpenChange(false);
       reset();
-      if (result.playerCount > 0) {
+      const toImport = () => void navigate({ to: "/karrierer/$id/import", params: { id: result.careerId } });
+      if (result.playerCount > 0 && incomplete) {
+        toast.success(`Career created with ${result.playerCount} players. ${INCOMPLETE_SQUAD}.`, {
+          action: { label: "Add photos", onClick: toImport },
+        });
+      } else if (result.playerCount > 0) {
         toast.success(`Career created with ${result.playerCount} players.`);
-        void navigate({ to: "/karrierer/$id", params: { id: result.careerId } });
       } else {
         toast.success("Career created.");
-        void navigate({ to: "/karrierer/$id/import", params: { id: result.careerId } });
       }
+      // Overview either shows the squad or offers photos and the starting squad.
+      void navigate({ to: "/karrierer/$id", params: { id: result.careerId } });
     },
     onError: (error) => toast.error(error.message),
   });
@@ -156,8 +171,9 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
                         <span className="min-w-0">
                           <span className="block truncate text-[15px] font-medium">{club.club}</span>
                           <span className="block truncate text-[13px] text-ov-muted">
-                            {club.league ? `${club.league} · ` : ""}
+                            {club.league ? `${leagueLabel(club.league, club.country)} · ` : ""}
                             {club.players} players
+                            {squadMayBeIncomplete(club) ? ` · ${INCOMPLETE_SQUAD}` : ""}
                           </span>
                         </span>
                       </button>
@@ -169,7 +185,7 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
                     <button
                       type="button"
                       className="overview-row min-h-14 w-full py-2 text-left text-[15px]"
-                      onClick={() => choose({ club: typed, league: null, players: 0 })}
+                      onClick={() => choose({ club: typed, league: null, country: null, players: 0, goalkeepers: 0 })}
                     >
                       <span className="block truncate">Use “{typed}”</span>
                       <span className="block text-[13px] text-ov-muted">Not in the list. Starts with an empty squad.</span>
@@ -191,7 +207,9 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
               <ClubBadge identity={clubIdentity(chosen.club)} size={32} />
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-medium">{chosen.club}</span>
-                {chosen.league && <span className="block truncate text-[13px] text-ov-muted">{chosen.league}</span>}
+                {chosen.league && (
+                  <span className="block truncate text-[13px] text-ov-muted">{leagueLabel(chosen.league, chosen.country)}</span>
+                )}
               </span>
               <button
                 type="button"
@@ -214,6 +232,12 @@ export function NewCareerDialog({ open, onOpenChange, careers }: Props) {
                 <legend className={`${fieldLabel} mb-2`}>Where are you in the save?</legend>
                 {option("squad", "Just starting", `Loads the full squad of ${chosen.players} players.`)}
                 {option("empty", "Already playing", "Starts with an empty squad. Add your players later.")}
+                <p className="pt-1 text-[13px] leading-snug text-ov-muted">{STARTING_SQUAD_NOTE}</p>
+                {incomplete && (
+                  <p className="text-[13px] leading-snug text-ov-warn">
+                    {INCOMPLETE_SQUAD}. After creating the career you can add photos of your squad to complete it.
+                  </p>
+                )}
               </fieldset>
             ) : (
               <p className="text-[13px] leading-snug text-ov-muted">

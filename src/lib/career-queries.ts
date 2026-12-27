@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { listCareers, listClubs, getCareerData, getPlayerHistory, listSeasonSummaries } from "./career.functions";
+import { listCareers, listClubs, getCareerData, getStartingSquadOffer, getPlayerHistory, listSeasonSummaries } from "./career.functions";
 import { getImportBatch, listImports } from "./import.functions";
 import { listYouthPlayers } from "./youth.functions";
 import { getTactic } from "./tactics.functions";
@@ -29,6 +29,14 @@ export const clubsQuery = () =>
     queryFn: () => listClubs(),
     staleTime: 1000 * 60 * 60,
     gcTime: 1000 * 60 * 60,
+  });
+
+/** The starting squad an empty career can load; asked for only while it has no players. */
+export const startingSquadOfferQuery = (careerId: string) =>
+  queryOptions({
+    queryKey: ["starting-squad-offer", careerId],
+    queryFn: () => getStartingSquadOffer({ data: { careerId } }),
+    staleTime: 1000 * 60 * 60,
   });
 
 export const careerDataQuery = (careerId: string) =>

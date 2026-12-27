@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { leagueLabel } from "@/lib/starting-squad";
 import { careerDataQuery, savedLineupQuery, leaguesQuery, marketSearchQuery, targetsQuery } from "@/lib/career-queries";
 import { SignPlayerDialog } from "@/components/sign-player-dialog";
 import { PlayerAvatar } from "@/components/player-avatar";
@@ -266,7 +267,8 @@ function MarketPage() {
     maxPotential: pot.max,
     minAge: age.min,
     maxAge: age.max,
-    league: league === "all" ? null : league,
+    league: league === "all" ? null : (league.split("|")[0] ?? null),
+    leagueCountry: league === "all" ? null : league.split("|")[1] || null,
     minValue: value.min,
     maxValue: value.max,
     minWage: wage.min,
@@ -682,9 +684,9 @@ function MarketPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All leagues</SelectItem>
-                  {(leagues.data ?? []).map((name) => (
-                    <SelectItem key={name} value={name}>
-                      {name}
+                  {(leagues.data ?? []).map((entry) => (
+                    <SelectItem key={`${entry.name}|${entry.country ?? ""}`} value={`${entry.name}|${entry.country ?? ""}`}>
+                      {leagueLabel(entry.name, entry.country)}
                     </SelectItem>
                   ))}
                 </SelectContent>

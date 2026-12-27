@@ -3,11 +3,18 @@ import { summariseSeasons, type SnapshotStamp } from "./season-summary";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { z } from "zod";
-import type { Json } from "@/integrations/supabase/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { mergeImportRows, resolveDrafts, squadForImport } from "@/lib/player-matching";
 import type { FcOriginal } from "@/lib/valuation";
 import { seasonStartYear } from "@/lib/squad";
-import { startingSquadRows, type StartingClub, type StartingSquadRow } from "@/lib/starting-squad";
+import {
+  matchStartingClub,
+  squadMayBeIncomplete,
+  startingSquadRows,
+  type StartingClub,
+  type StartingSquadRow,
+} from "@/lib/starting-squad";
 import { BADGE_ICONS, ownsBadgeImage, type BadgeOverride } from "@/lib/club-identity";
 
 const playerInput = z.object({
@@ -80,9 +87,97 @@ export const listCareers = createServerFn({ method: "GET" })
 export const listClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StartingClub[]> => {
-    const { data, error } = await context.supabase.rpc("fc_clubs");
+    return clubList(context.supabase);
+  });
+
+type Db = SupabaseClient<Database>;
+
+/** Every club in the shared player database, with its league's country. */
+async function clubList(supabase: Db): Promise<StartingClub[]> {
+  const { data, error } = await supabase.rpc("fc_club_list");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    club: row.club_name,
+    league: row.league_name ?? null,
+    country: row.country ?? null,
+    players: row.players,
+    goalkeepers: row.goalkeepers,
+  }));
+}
+
+/** A club's squad as rows a career saves as its own copies. */
+async function clubSquad(
+  supabase: Db,
+  club: { club: string; league?: string | null | undefined; country?: string | null | undefined },
+  startYear: number | null,
+): Promise<StartingSquadRow[]> {
+  let query = supabase
+    .from("fc_players")
+    .select(
+      "id, short_name, positions, overall, potential, age, value_eur, wage_eur, contract_until, preferred_foot, nationality_name",
+    )
+    .eq("club_name", club.club)
+    .order("overall", { ascending: false, nullsFirst: false })
+    .order("id")
+    .limit(80);
+  if (club.league) query = query.eq("league_name", club.league);
+  if (club.country) query = query.eq("league_country", club.country);
+  const { data: players, error } = await query;
+  if (error) throw new Error(error.message);
+  return startingSquadRows(players ?? [], startYear);
+}
+
+/** The starting squad a career without players can load, or null when its club has none. */
+async function startingClubFor(supabase: Db, careerId: string) {
+  const { data: career, error } = await supabase
+    .from("careers")
+    .select("id, club, league, current_season_id")
+    .eq("id", careerId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!career) throw new Error("Career not found.");
+  return { career, club: matchStartingClub(await clubList(supabase), career.club, career.league) };
+}
+
+export const getStartingSquadOffer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { club } = await startingClubFor(context.supabase, data.careerId);
+    if (!club) return null;
+    return { club: club.club, players: club.players, incomplete: squadMayBeIncomplete(club) };
+  });
+
+/** "Use the starting squad for now": only for a career that has no players yet. */
+export const loadStartingSquad = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ careerId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { career, club } = await startingClubFor(supabase, data.careerId);
+    if (!club) throw new Error("No starting squad was found for this club.");
+    let seasonId = career.current_season_id;
+    let label: string | null = null;
+    const { data: seasons, error: seasonError } = await supabase
+      .from("seasons")
+      .select("id, label, sort_order")
+      .eq("career_id", career.id)
+      .order("sort_order", { ascending: true });
+    if (seasonError) throw new Error(seasonError.message);
+    const season = (seasons ?? []).find((entry) => entry.id === seasonId) ?? (seasons ?? [])[0];
+    if (!season) throw new Error("This career has no season yet.");
+    seasonId = season.id;
+    label = season.label;
+    const squad = await clubSquad(supabase, club, seasonStartYear(label));
+    if (squad.length === 0) throw new Error("No starting squad was found for this club.");
+    // The database refuses when the career already has players, so nothing is ever added twice.
+    const { data: added, error } = await supabase.rpc("add_starting_squad", {
+      p_career_id: career.id,
+      p_season_id: seasonId,
+      p_players: squad as unknown as Json,
+    });
     if (error) throw new Error(error.message);
-    return (data ?? []).map((row) => ({ club: row.club_name, league: row.league_name ?? null, players: row.players }));
+    return { playerCount: added ?? squad.length };
   });
 
 export const createCareer = createServerFn({ method: "POST" })
@@ -93,6 +188,7 @@ export const createCareer = createServerFn({ method: "POST" })
         name: z.string().trim().min(1).max(80),
         club: z.string().trim().min(1).max(120),
         league: z.string().trim().max(120).optional(),
+        country: z.string().trim().max(80).optional(),
         seasonLabel: z.string().trim().min(1).max(40),
         /** "Just starting": the club's full squad is copied into the new career. */
         startingSquad: z.boolean().optional(),
@@ -103,19 +199,7 @@ export const createCareer = createServerFn({ method: "POST" })
     const { supabase } = context;
     let squad: StartingSquadRow[] = [];
     if (data.startingSquad) {
-      let query = supabase
-        .from("fc_players")
-        .select(
-          "id, short_name, positions, overall, potential, age, value_eur, wage_eur, contract_until, preferred_foot, nationality_name",
-        )
-        .eq("club_name", data.club)
-        .order("overall", { ascending: false, nullsFirst: false })
-        .order("id")
-        .limit(80);
-      if (data.league) query = query.eq("league_name", data.league);
-      const { data: players, error } = await query;
-      if (error) throw new Error(error.message);
-      squad = startingSquadRows(players ?? [], seasonStartYear(data.seasonLabel));
+      squad = await clubSquad(supabase, data, seasonStartYear(data.seasonLabel));
       if (squad.length === 0) throw new Error("No starting squad was found for this club.");
     }
 
@@ -216,7 +300,7 @@ export const getCareerData = createServerFn({ method: "GET" })
     const { supabase } = context;
     const { data: career, error } = await supabase
       .from("careers")
-      .select("id, name, club, league, transfer_budget, current_season_id, badge")
+      .select("id, name, club, league, transfer_budget, current_season_id, badge, starting_squad_at")
       .eq("id", data.careerId)
       .maybeSingle();
     if (error) throw new Error(error.message);
