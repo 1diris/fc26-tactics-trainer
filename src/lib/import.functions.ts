@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { STALE_MESSAGE, STALE_MS, nextClientRead, photoState, type PhotoState } from "./import-batch";
+import { STALE_MESSAGE, STALE_MS, importExpired, nextClientRead, photoState, type PhotoState } from "./import-batch";
 import type { ExtractedPlayer } from "./ai-extract.server";
 
 /** The address the user is on; the database turns it into the reader's address. */
@@ -90,17 +90,20 @@ export const getImportBatch = createServerFn({ method: "GET" })
       .maybeSingle();
     if (latestError) throw new Error(latestError.message);
     const batchId = latest?.batch_id ?? null;
-    if (!batchId) return { batchId: null, photos: [] as ImportPhoto[], clientRead: null as string | null };
+    const none = { batchId: null, photos: [] as ImportPhoto[], clientRead: null as string | null };
+    if (!batchId) return { ...none, expiredBatchId: null as string | null };
 
     const { data: rows, error } = await supabase
       .from("screenshot_imports")
-      .select("id, status, error_message, storage_path, file_name, raw_result, started_at, created_at, updated_at")
+      .select("id, status, error_message, storage_path, file_name, raw_result, started_at, created_at, updated_at, reading_deleted_at, photo_deleted_at")
       .eq("batch_id", batchId)
       .neq("status", "discarded")
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .limit(60);
     if (error) throw new Error(error.message);
+    // Its photos or readings were deleted by the 7-day rule: it cannot be reviewed or saved any more.
+    if (importExpired(rows ?? [])) return { ...none, expiredBatchId: batchId as string | null };
 
     const { playersFromRaw } = await import("./ai-extract.server");
     const photos: ImportPhoto[] = (rows ?? []).map((row) => {
@@ -122,6 +125,7 @@ export const getImportBatch = createServerFn({ method: "GET" })
     return {
       batchId,
       photos,
+      expiredBatchId: null as string | null,
       clientRead: nextClientRead(rows ?? [], now, requestOrigin() === "none"),
     };
   });
@@ -206,7 +210,7 @@ export const listImports = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("screenshot_imports")
-      .select("id, status, player_count, error_message, created_at, started_at, file_name, batch_id")
+      .select("id, status, player_count, error_message, created_at, started_at, file_name, batch_id, reading_deleted_at, photo_deleted_at")
       .eq("career_id", data.careerId)
       .order("created_at", { ascending: false })
       .limit(15);

@@ -12,6 +12,21 @@ export type ImportRowTimes = {
   updated_at?: string | null;
 };
 
+export const IMPORT_EXPIRED_MESSAGE = "This import has expired. Please upload the photos again.";
+
+export type ImportExpiry = { status: string; reading_deleted_at?: string | null; photo_deleted_at?: string | null };
+
+/** A photo that was never saved has expired once its reading or its file was deleted by the 7-day rule. */
+export function photoExpired(row: ImportExpiry): boolean {
+  if (row.status === "approved") return false;
+  return Boolean(row.reading_deleted_at || row.photo_deleted_at);
+}
+
+/** An open import has expired as soon as one of its photos has. */
+export function importExpired(rows: ImportExpiry[]): boolean {
+  return rows.some(photoExpired);
+}
+
 export type PhotoState = "reading" | "read" | "failed";
 
 /** A photo stuck in "processing" for more than 10 minutes counts as failed. */
@@ -55,11 +70,12 @@ export function countPhotos(states: PhotoState[]): PhotoCounts {
 
 /** What Previous uploads shows for one photo. */
 export function importStatusLabel(
-  row: ImportRowTimes & { player_count: number | null; error_message: string | null },
+  row: ImportRowTimes & ImportExpiry & { player_count: number | null; error_message: string | null },
   now: number,
 ): string {
   if (row.status === "approved") return `Saved · ${row.player_count ?? 0} players`;
   if (row.status === "discarded") return "Skipped";
+  if (photoExpired(row)) return "Expired";
   const state = photoState(row, now);
   if (state === "reading") return "Reading…";
   if (state === "read") return `Read · ${row.player_count ?? 0} players`;

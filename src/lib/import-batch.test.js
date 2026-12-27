@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  IMPORT_EXPIRED_MESSAGE,
+  importExpired,
+  photoExpired,
   countPhotos,
   importStatusLabel,
   isStaleImport,
@@ -115,5 +118,28 @@ describe("empty positions on Tactics", () => {
     ];
     expect(emptyPositions(slots, { gk: "p1", lb: null })).toEqual(["LB", "ST"]);
     expect(emptyPositions(slots, { gk: "p1", lb: "p2", st: "p3" })).toEqual([]);
+  });
+});
+
+describe("expired imports", () => {
+  const label = importStatusLabel;
+  const at = "2026-12-20T10:00:00Z";
+  const row = (extra) => ({ status: "extracted", started_at: null, created_at: at, player_count: 12, error_message: null, ...extra });
+
+  it("an unsaved import expires once a reading or a photo was deleted by the 7-day rule", () => {
+    expect(importExpired([row({}), row({ status: "failed" })])).toBe(false);
+    expect(importExpired([row({}), row({ reading_deleted_at: at })])).toBe(true);
+    expect(importExpired([row({ status: "failed", photo_deleted_at: at })])).toBe(true);
+  });
+
+  it("a saved import never expires, although its photo is deleted on save", () => {
+    expect(photoExpired(row({ status: "approved", photo_deleted_at: at }))).toBe(false);
+    expect(importExpired([row({ status: "approved", photo_deleted_at: at })])).toBe(false);
+  });
+
+  it("the message and the label for an expired photo", () => {
+    expect(IMPORT_EXPIRED_MESSAGE).toBe("This import has expired. Please upload the photos again.");
+    expect(label(row({ reading_deleted_at: at }), Date.parse(at))).toBe("Expired");
+    expect(label(row({ status: "approved", photo_deleted_at: at }), Date.parse(at))).toBe("Saved · 12 players");
   });
 });

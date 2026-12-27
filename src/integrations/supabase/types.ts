@@ -544,6 +544,7 @@ export type Database = {
           photo_deleted_at: string | null
           player_count: number | null
           raw_result: Json | null
+          reading_deleted_at: string | null
           season_id: string | null
           started_at: string | null
           status: string
@@ -564,6 +565,7 @@ export type Database = {
           photo_deleted_at?: string | null
           player_count?: number | null
           raw_result?: Json | null
+          reading_deleted_at?: string | null
           season_id?: string | null
           started_at?: string | null
           status?: string
@@ -583,6 +585,7 @@ export type Database = {
           photo_deleted_at?: string | null
           player_count?: number | null
           raw_result?: Json | null
+          reading_deleted_at?: string | null
           season_id?: string | null
           started_at?: string | null
           status?: string
@@ -860,6 +863,7 @@ export type Database = {
           photo_deleted_at: string | null
           player_count: number | null
           raw_result: Json | null
+          reading_deleted_at: string | null
           season_id: string | null
           started_at: string | null
           status: string
@@ -915,6 +919,7 @@ export type Database = {
         }
         Returns: string[]
       }
+      expire_import_readings: { Args: { p_days: number }; Returns: number }
       expired_career_photos: {
         Args: { p_days: number; p_limit?: number }
         Returns: {
@@ -957,6 +962,13 @@ export type Database = {
       }
       fix_mojibake: { Args: { t: string }; Returns: string }
       fold_text: { Args: { p: string }; Returns: string }
+      orphan_career_photos: {
+        Args: { p_limit?: number }
+        Returns: {
+          bucket: string
+          path: string
+        }[]
+      }
       own_photo_paths: {
         Args: { p_career_id?: string }
         Returns: {

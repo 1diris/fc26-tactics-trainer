@@ -114,4 +114,9 @@
 - [x] Divider and red "Delete" in the "…" menu; confirmation with name, players, photos and linked challenge; "Delete career" with Cancel as default.
 - [x] "Recently deleted" for 7 days with "Restore" and "Delete now"; automatic permanent deletion by the daily clean-up; hidden everywhere else.
 - [x] Tested on a temporary account (delete, restore, delete now, automatic deletion, account deletion); test data removed; not published.
-- [ ] Privacy text for the 7-day period: wording shown to the owner, waiting for approval.
+- [x] Privacy text for the 7-day period approved and added.
+
+## Readings and photos without a career
+- [x] Readings of unsaved, skipped and failed imports are erased with their photos under the 7-day limit; the 26 existing ones go on 4 Jan 2027; an expired open import says so.
+- [x] The 80 squad photos of careers that no longer exist deleted; the daily clean-up removes any such file from now on.
+- [x] Tested on a temporary account; test data removed; not published.

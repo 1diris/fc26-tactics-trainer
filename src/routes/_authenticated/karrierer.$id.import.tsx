@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { careerDataQuery, importBatchQuery, importsQuery, seasonSummariesQuery } from "@/lib/career-queries";
 import { stripPhotoMetadata } from "@/lib/photo-clean";
 import { closeImports, queueImportPhotos, readImportNow, retryImports } from "@/lib/import.functions";
-import { importStatusLabel, photoState } from "@/lib/import-batch";
+import { IMPORT_EXPIRED_MESSAGE, importStatusLabel, photoExpired, photoState } from "@/lib/import-batch";
 import { saveYouthPlayers } from "@/lib/youth.functions";
 import { savePlayers, type PlayerInput } from "@/lib/career.functions";
 import { autoMatchSquad } from "@/lib/fc-match.functions";
@@ -372,6 +372,10 @@ function ImportPage() {
       const userId = session.user?.id;
       if (!userId) throw new Error("You are not logged in.");
       const current = await queryClient.fetchQuery({ ...importBatchQuery(id), staleTime: 0 });
+      // An expired import is closed first, so the new photos start a fresh one.
+      if (current.expiredBatchId) {
+        await closePhotos({ data: { careerId: id, batchId: current.expiredBatchId, outcome: "discarded" } });
+      }
       const batchId = current.batchId ?? newBatchId.current ?? crypto.randomUUID();
       newBatchId.current = batchId;
       const sent: { key: string; path: string; name: string; mimeType: string }[] = [];
@@ -666,7 +670,7 @@ function ImportPage() {
       ? [...latestWords.keys()][0]
       : [...latestWords].map(([word, count]) => `${count} ${word.toLowerCase()}`).join(" · ");
   const canRetryRow = (row: (typeof importRows)[number]) =>
-    photoState(row, now) === "failed" && row.status !== "discarded" && !batchData?.batchId;
+    photoState(row, now) === "failed" && row.status !== "discarded" && !photoExpired(row) && !batchData?.batchId;
   const importRow = (row: (typeof importRows)[number]) => (
     <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-ov-line py-3 text-[15px]">
       <span className="min-w-0">
@@ -714,6 +718,11 @@ function ImportPage() {
           <p className="mt-2 text-[15px] leading-relaxed">
             Take photos of the Status and Finance tabs. TV photos work.
           </p>
+          {batchData?.expiredBatchId && !uploading && (
+            <p role="alert" className="mt-4 rounded-xl bg-ov-card p-4 text-[15px] leading-relaxed text-ov-warn">
+              {IMPORT_EXPIRED_MESSAGE}
+            </p>
+          )}
           <input
             ref={fileRef}
             type="file"

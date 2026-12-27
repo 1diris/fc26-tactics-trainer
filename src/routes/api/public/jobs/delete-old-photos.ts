@@ -8,7 +8,8 @@ import { CAREER_RESTORE_DAYS } from "@/lib/career-trash";
  * saved imports and of challenge screenshots already read, when they are still
  * stored, and every other photo after 7 days. The data read from them is kept.
  * Careers deleted more than 7 days ago are then permanently deleted, their
- * stored photos first.
+ * stored photos first. Readings of imports that were never saved are erased
+ * with their photos, and files whose career no longer exists are removed.
  */
 export const Route = createFileRoute("/api/public/jobs/delete-old-photos")({
   staticData: { sitemap: false },
@@ -46,15 +47,23 @@ export const Route = createFileRoute("/api/public/jobs/delete-old-photos")({
           console.error("[photos] clean-up failed", cause instanceof Error ? cause.message : cause);
           return new Response("Server error", { status: 500 });
         }
+        // Readings of unsaved, skipped and failed imports go with their photos.
+        const { data: readings, error: readingError } = await supabaseAdmin.rpc("expire_import_readings", { p_days: PHOTO_RETENTION_DAYS });
+        if (readingError) {
+          console.error("[photos] readings not erased", readingError.message);
+          return new Response("Server error", { status: 500 });
+        }
         let careers = 0;
+        let orphans = 0;
         try {
-          const { purgeExpiredCareers } = await import("@/lib/career-trash.server");
+          const { purgeExpiredCareers, removeOrphanPhotos } = await import("@/lib/career-trash.server");
           careers = await purgeExpiredCareers(supabaseAdmin, CAREER_RESTORE_DAYS, now);
+          orphans = await removeOrphanPhotos(supabaseAdmin);
         } catch (cause) {
           console.error("[careers] clean-up failed", cause instanceof Error ? cause.message : cause);
           return new Response("Server error", { status: 500 });
         }
-        return Response.json({ deleted: paths.length + challengePaths.length, careers });
+        return Response.json({ deleted: paths.length + challengePaths.length, careers, readings: readings ?? 0, orphans });
       },
     },
   },

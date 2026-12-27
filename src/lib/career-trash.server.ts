@@ -3,6 +3,25 @@ import type { Database } from "@/integrations/supabase/types";
 import { careerPurgeDue } from "./career-trash";
 import { removePhotos } from "./photo-storage.server";
 
+/**
+ * Deletes stored squad photos and badge images whose career no longer exists,
+ * so a permanently deleted career can never leave files behind. A recently
+ * deleted career still exists and keeps its files. Returns how many were deleted.
+ */
+export async function removeOrphanPhotos(admin: SupabaseClient<Database>): Promise<number> {
+  let removed = 0;
+  for (let round = 0; round < 20; round += 1) {
+    const { data, error } = await admin.rpc("orphan_career_photos", { p_limit: 500 });
+    if (error) throw new Error(error.message);
+    const rows = data ?? [];
+    if (rows.length === 0) break;
+    const byBucket = new Map<string, string[]>();
+    for (const row of rows) byBucket.set(row.bucket, [...(byBucket.get(row.bucket) ?? []), row.path]);
+    for (const [bucket, paths] of byBucket) removed += await removePhotos(admin, bucket, paths);
+  }
+  return removed;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
