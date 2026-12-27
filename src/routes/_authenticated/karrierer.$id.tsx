@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { CareerBadge, ClubName } from "@/components/club-badge";
+import { CareerBadge } from "@/components/club-badge";
 import { clubIdentity } from "@/lib/club-identity";
 import {
   Select,
@@ -77,27 +77,24 @@ function CareerLayout() {
     <div className={`minimal-overview-shell min-h-screen bg-ov-bg${narrow ? " minimal-narrow" : ""}`}>
       <AppHeader />
       <div className="border-b border-ov-line bg-ov-bg font-body">
-        <div className="mx-auto max-w-[1200px] px-5 pt-6 pb-6 sm:pb-0">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+        <div className="mx-auto max-w-[1200px] px-5">
+          <div data-testid="career-header" className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-              <CareerBadge club={data.career.club} badge={data.career.badge} size={44} />
-              <div className="min-w-0">
-                <p className="text-[13px] text-ov-muted">{data.career.league ?? "Career"}</p>
-                <h1 className="mt-1 font-tight text-3xl font-bold tracking-[-0.03em] text-ov-text sm:text-[40px] sm:leading-[1.1]">
-                  <ClubName full={identity.fullName} short={identity.shortName} />
-                </h1>
-              </div>
+              <CareerBadge club={data.career.club} badge={data.career.badge} size={32} />
+              <h1 title={identity.fullName} className="min-w-0 truncate text-[20px] font-medium leading-7 text-ov-text">
+                <span className="md:hidden">{identity.shortName}</span>
+                <span className="hidden md:inline">{identity.fullName}</span>
+              </h1>
             </div>
             {seasons.length > 0 && (
-              <div className="w-[140px] sm:w-[160px]">
-                <p className="mb-1.5 text-[13px] text-ov-muted">Season</p>
+              <div className="w-[116px] md:w-[132px]">
                 <Select
                   value={activeSeasonId}
                   onValueChange={(value) => seasonMutation.mutate(value)}
                 >
                   <SelectTrigger
-                    aria-label="Active season"
-                    className="h-11 rounded-xl border-ov-line bg-ov-card text-[15px] text-ov-text"
+                    aria-label="Season"
+                    className="h-11 min-h-11 w-full rounded-xl border-ov-line bg-ov-card px-3 text-[15px] text-ov-text"
                   >
                     <SelectValue placeholder="Season" />
                   </SelectTrigger>
@@ -113,7 +110,7 @@ function CareerLayout() {
             )}
           </div>
 
-          <nav aria-label="Career tabs" className="-mx-5 mt-6 hidden sm:flex overflow-x-auto px-5 [scrollbar-width:none]">
+          <nav aria-label="Career tabs" className="-mx-5 hidden sm:flex overflow-x-auto px-5 [scrollbar-width:none]">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.to}

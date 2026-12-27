@@ -382,6 +382,10 @@
   letter-spacing: -0.025em;
 }
 
+.minimal-overview-shell [data-testid="career-header"] h1 {
+  font-size: 20px;
+}
+
 /* Pages outside a career (landing, sign-in, career list, challenges) share the same look. */
 .ov-page {
   min-height: 100dvh;

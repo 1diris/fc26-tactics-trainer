@@ -140,9 +140,9 @@ function CareersPage() {
                     params={{ id: career.id }}
                     className="overview-row grid min-h-[72px] min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3 pr-2 text-[15px]"
                   >
-                    <CareerBadge club={career.club} badge={career.badge} size={40} />
+                    <CareerBadge club={career.club} badge={career.badge} size={32} />
                     <span className="min-w-0">
-                      <ClubName full={identity.fullName} short={identity.shortName} className="font-medium" />
+                      <ClubName full={identity.fullName} short={identity.shortName} className="text-[17px] font-medium" />
                       <span className="mt-1 block truncate text-[13px] text-ov-muted">
                         {career.name !== career.club ? career.name : (career.league ?? "Career")} · {career.player_count} players
                       </span>
