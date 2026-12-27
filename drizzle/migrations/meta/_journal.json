@@ -169,6 +169,13 @@
       "when": 1798315810660,
       "tag": "0023_club_badges_upload_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798392004500,
+      "tag": "0024_starting_squad_careers",
+      "breakpoints": true
     }
   ]
 }

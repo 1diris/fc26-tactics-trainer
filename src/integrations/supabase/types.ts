@@ -822,6 +822,19 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      create_career_with_squad: {
+        Args: {
+          p_club: string
+          p_league: string
+          p_name: string
+          p_players: Json
+          p_season_label: string
+        }
+        Returns: {
+          career_id: string
+          season_id: string
+        }[]
+      }
       dispatch_screenshot_imports: {
         Args: { p_career_id: string }
         Returns: undefined
@@ -837,6 +850,14 @@ export type Database = {
           p_season_id: string
         }
         Returns: string[]
+      }
+      fc_clubs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          club_name: string
+          league_name: string
+          players: number
+        }[]
       }
       fc_league_names: {
         Args: Record<PropertyKey, never>

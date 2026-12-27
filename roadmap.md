@@ -100,3 +100,8 @@
 - [x] Owner approved the club identity list (26 Dec 2026).
 - [x] Automatic badges and short names, 20 original shared icons, My careers "…" menu with Edit/Delete and private image overrides with clean-up.
 - [x] Temporary-career tests at iPhone width and desktop: long name, club without a symbol, image over 2 MB, two-account privacy, replace/remove/reset, career and account deletion; not published.
+
+## Starting squad for every new career
+- [x] New career: choose club → "Just starting" → full squad loaded → Overview; photos optional; save name; never overwrites an existing career.
+- [x] New accounts open "New career" directly; tested with a new account and a same-club second career.
+- [ ] Second choice next to "Just starting" ("Already playing", empty squad) awaits the user's answer.

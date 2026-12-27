@@ -1,22 +1,13 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { NewCareerDialog } from "@/components/new-career-dialog";
 import { AppHeader } from "@/components/app-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { careersQuery } from "@/lib/career-queries";
-import { createCareer, deleteCareer } from "@/lib/career.functions";
+import { deleteCareer } from "@/lib/career.functions";
 import { ArrowRight, MoreHorizontal, Plus } from "lucide-react";
 import { CareerBadge, ClubName } from "@/components/club-badge";
 import { EditBadgeDialog } from "@/components/edit-badge-dialog";
@@ -49,43 +40,13 @@ export const Route = createFileRoute("/_authenticated/karrierer/")({
 function CareersPage() {
   const { data: careers } = useSuspenseQuery(careersQuery());
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const create = useServerFn(createCareer);
   const remove = useServerFn(deleteCareer);
 
-  const [open, setOpen] = useState(false);
+  // A user without careers lands straight in "New career".
+  const [open, setOpen] = useState(careers.length === 0);
   const [deleting, setDeleting] = useState<{ id: string; club: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = careers.find((career) => career.id === editingId) ?? null;
-  const [name, setName] = useState("");
-  const [club, setClub] = useState("");
-  const [league, setLeague] = useState("");
-  const [seasonLabel, setSeasonLabel] = useState("2025/26");
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      create({
-        data: {
-          name: name.trim() || club.trim(),
-          club: club.trim(),
-          league: league.trim() || undefined,
-          seasonLabel: seasonLabel.trim(),
-        },
-      }),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: ["careers"] });
-      setOpen(false);
-      setName("");
-      setClub("");
-      setLeague("");
-      toast.success("Career created.");
-      void navigate({
-        to: "/karrierer/$id/import",
-        params: { id: result.careerId },
-      });
-    },
-    onError: (error) => toast.error(error.message),
-  });
 
   const deleteMutation = useMutation({
     mutationFn: (careerId: string) => remove({ data: { careerId } }),
@@ -98,8 +59,6 @@ function CareersPage() {
 
   const primary =
     "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ov-accent px-5 text-[15px] font-medium text-ov-bg transition-opacity duration-200 hover:opacity-90";
-  const fieldLabel = "text-[13px] font-normal text-ov-muted";
-  const fieldInput = "h-11 rounded-xl border-ov-line bg-ov-bg text-base sm:text-[15px]";
 
   return (
     <div className="ov-page text-ov-text">
@@ -123,7 +82,7 @@ function CareersPage() {
           <section className="mt-10">
             <h2 className="text-xl font-medium">No careers yet</h2>
             <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ov-muted">
-              Create your first career, then take photos of your squad screen. The app reads every player for you.
+              Choose your club and start with its full squad. Photos are optional and can be added later.
             </p>
             <button type="button" className={`${primary} mt-6 w-full sm:w-auto`} onClick={() => setOpen(true)}>
               <Plus className="size-4" strokeWidth={1.75} aria-hidden /> New career
@@ -175,47 +134,7 @@ function CareersPage() {
         )}
       </main>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>New career</DialogTitle>
-            <DialogDescription>Enter club and starting season. You can add more seasons later.</DialogDescription>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              createMutation.mutate();
-            }}
-          >
-            <div className="space-y-2">
-              <Label htmlFor="club" className={fieldLabel}>Club</Label>
-              <Input id="club" required value={club} placeholder="e.g. Wolves" className={fieldInput} onChange={(event) => setClub(event.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="name" className={fieldLabel}>Career name (optional)</Label>
-              <Input id="name" value={name} placeholder="e.g. Rebuild with young players" className={fieldInput} onChange={(event) => setName(event.target.value)} />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="league" className={fieldLabel}>League (optional)</Label>
-                <Input id="league" value={league} className={fieldInput} onChange={(event) => setLeague(event.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="season" className={fieldLabel}>Starting season</Label>
-                <Input id="season" required value={seasonLabel} className={fieldInput} onChange={(event) => setSeasonLabel(event.target.value)} />
-              </div>
-            </div>
-            <Button
-              type="submit"
-              className="min-h-12 w-full rounded-xl bg-ov-accent text-[15px] font-medium text-ov-bg shadow-none hover:bg-ov-accent/90"
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? "Creating…" : "Create career"}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <NewCareerDialog open={open} onOpenChange={setOpen} careers={careers} />
       <EditBadgeDialog
         career={editing}
         onOpenChange={(next) => {

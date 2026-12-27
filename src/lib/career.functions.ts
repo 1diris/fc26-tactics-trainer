@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
 import { mergeImportRows, resolveDrafts, squadForImport } from "@/lib/player-matching";
 import type { FcOriginal } from "@/lib/valuation";
+import { seasonStartYear } from "@/lib/squad";
+import { startingSquadRows, type StartingClub, type StartingSquadRow } from "@/lib/starting-squad";
 import { BADGE_ICONS, ownsBadgeImage, type BadgeOverride } from "@/lib/club-identity";
 
 const playerInput = z.object({
@@ -75,49 +77,60 @@ export const listCareers = createServerFn({ method: "GET" })
     }));
   });
 
+export const listClubs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<StartingClub[]> => {
+    const { data, error } = await context.supabase.rpc("fc_clubs");
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => ({ club: row.club_name, league: row.league_name ?? null, players: row.players }));
+  });
+
 export const createCareer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
-        name: z.string().min(1),
-        club: z.string().min(1),
-        league: z.string().optional(),
-        seasonLabel: z.string().min(1),
-        transferBudget: z.number().nullable().optional(),
+        name: z.string().trim().min(1).max(80),
+        club: z.string().trim().min(1).max(120),
+        league: z.string().trim().max(120).optional(),
+        seasonLabel: z.string().trim().min(1).max(40),
+        /** "Just starting": the club's full squad is copied into the new career. */
+        startingSquad: z.boolean().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: career, error } = await supabase
-      .from("careers")
-      .insert({
-        user_id: userId,
-        name: data.name,
-        club: data.club,
-        league: data.league ?? null,
-        transfer_budget: data.transferBudget ?? null,
-      })
-      .select("id")
-      .single();
-    if (error || !career) throw new Error(error?.message ?? "Could not create career.");
+    const { supabase } = context;
+    let squad: StartingSquadRow[] = [];
+    if (data.startingSquad) {
+      let query = supabase
+        .from("fc_players")
+        .select(
+          "id, short_name, positions, overall, potential, age, value_eur, wage_eur, contract_until, preferred_foot, nationality_name",
+        )
+        .eq("club_name", data.club)
+        .order("overall", { ascending: false, nullsFirst: false })
+        .order("id")
+        .limit(80);
+      if (data.league) query = query.eq("league_name", data.league);
+      const { data: players, error } = await query;
+      if (error) throw new Error(error.message);
+      squad = startingSquadRows(players ?? [], seasonStartYear(data.seasonLabel));
+      if (squad.length === 0) throw new Error("No starting squad was found for this club.");
+    }
 
-    const { data: season, error: seasonError } = await supabase
-      .from("seasons")
-      .insert({
-        career_id: career.id,
-        user_id: userId,
-        label: data.seasonLabel,
-        sort_order: 0,
-      })
-      .select("id")
-      .single();
-    if (seasonError || !season) throw new Error(seasonError?.message ?? "Could not create season.");
-
-    await supabase.from("careers").update({ current_season_id: season.id }).eq("id", career.id);
-
-    return { careerId: career.id, seasonId: season.id };
+    // One database step creates the career, its season and its own copy of the
+    // squad, always as a new career next to any existing one.
+    const { data: created, error } = await supabase.rpc("create_career_with_squad", {
+      p_name: data.name,
+      p_club: data.club,
+      p_league: data.league ?? "",
+      p_season_label: data.seasonLabel,
+      p_players: squad as unknown as Json,
+    });
+    const row = created?.[0];
+    if (error || !row) throw new Error(error?.message ?? "Could not create career.");
+    return { careerId: row.career_id, seasonId: row.season_id, playerCount: squad.length };
   });
 
 export const deleteCareer = createServerFn({ method: "POST" })

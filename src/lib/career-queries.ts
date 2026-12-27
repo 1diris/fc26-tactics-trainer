@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { listCareers, getCareerData, getPlayerHistory, listSeasonSummaries } from "./career.functions";
+import { listCareers, listClubs, getCareerData, getPlayerHistory, listSeasonSummaries } from "./career.functions";
 import { getImportBatch, listImports } from "./import.functions";
 import { listYouthPlayers } from "./youth.functions";
 import { getTactic } from "./tactics.functions";
@@ -20,6 +20,15 @@ export const careersQuery = () =>
     queryFn: () => listCareers(),
     staleTime: FRESH,
     gcTime: KEEP,
+  });
+
+/** Clubs a career can start from; the list rarely changes. */
+export const clubsQuery = () =>
+  queryOptions({
+    queryKey: ["clubs"],
+    queryFn: () => listClubs(),
+    staleTime: 1000 * 60 * 60,
+    gcTime: 1000 * 60 * 60,
   });
 
 export const careerDataQuery = (careerId: string) =>
