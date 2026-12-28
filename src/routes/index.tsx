@@ -49,10 +49,10 @@ const previewPlayers = [
 ];
 
 const steps = [
-  { title: "Take photos", text: "Photograph the Status and Finance tabs of your squad screen. TV photos work." },
-  { title: "Choose them from your photos", text: "Add up to 10 at a time. You can lock your phone while they are read." },
-  { title: "Review and save", text: "Check the player data read from your photos and correct any missing or uncertain values before saving." },
-  { title: "Run your club", text: "See what the squad needs, set your lineup, plan transfers and check contracts." },
+  { title: "Choose your club", text: "Your FC 26 starting squad is ready right away." },
+  { title: "Plan your team", text: "Set your lineup and see your weakest positions." },
+  { title: "Take on challenges", text: "Follow your goals season by season." },
+  { title: "Update as you play", text: "Add photos of your squad screen and AI reads the changes." },
 ];
 
 function scrollToHow(e: React.MouseEvent) {
@@ -122,7 +122,7 @@ function Landing() {
               Manage your career outside the game.
             </h1>
             <p className="mt-6 max-w-md text-[17px] leading-relaxed text-ov-muted">
-              Take photos of your squad screen. Review the player data read by AI, then save your squad.
+              Pick your club and start with the full FC 26 squad. No photos needed.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               {start(primaryBtn)}

@@ -82,7 +82,7 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
         <Link to="/karrierer" className="flex min-w-0 shrink-0 items-center gap-2.5">
           <BrandLogo size={28} className="h-7 w-7 shrink-0" />
           <span
-            className="truncate text-[17px] font-semibold uppercase leading-none tracking-[0.04em] text-ov-text md:text-[18px]"
+            className="truncate text-[17px] font-medium leading-none text-ov-text md:text-[18px]"
           >
             Career Chronicles
           </span>

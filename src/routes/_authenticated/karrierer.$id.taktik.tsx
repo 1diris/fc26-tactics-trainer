@@ -52,6 +52,7 @@ import { emptyPositions, lineupAverageAge, lineupLineAverages, suggestLineup, ty
 import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS, savedPositions } from "@/lib/squad-needs";
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 import { TacticLoadGuard } from "@/lib/tactic-load-guard";
+import { pitchPlayerName } from "@/lib/pitch-display-name";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/taktik")({
   staticData: { sitemap: false },
@@ -390,7 +391,7 @@ function TacticsPage() {
       x: slot.x,
       y: slot.y,
       playerId: row?.player.id ?? null,
-      playerName: row ? (row.player.name.split(" ").slice(-1)[0] ?? row.player.name) : null,
+      playerName: row ? pitchPlayerName(row.player.name) : null,
       playerFullName: row?.player.name ?? null,
       faceUrl: row?.fc?.face_url ?? null,
       overall: row?.current?.overall ?? null,
