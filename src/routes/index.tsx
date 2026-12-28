@@ -87,7 +87,7 @@ function Landing() {
 
   return (
     <div className="ov-page text-ov-text">
-      <header style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <header>
         <div className="mx-auto flex h-[60px] max-w-[1100px] items-center justify-between gap-4 px-6">
           <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2.5">
             <BrandLogo size={28} className="h-7 w-7 shrink-0" />

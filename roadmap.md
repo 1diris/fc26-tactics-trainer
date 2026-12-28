@@ -126,3 +126,10 @@
 - [x] Replace favicon, home-screen/app icons, manifest and share image; remove old icon files.
 - [x] Email branding: no sending domain is configured; owner confirmed default emails stay unchanged.
 - [x] Verified exact SVG paths, 28px header, no overflow at 375/390px and desktop; 180/192/512 opaque icons, manifest, favicon and share image; screenshots provided; not published.
+
+## Clean sign-in screens
+- [x] Start screen with centred exact logo, two bottom buttons and legal links.
+- [x] Clean email sign-in/sign-up, field errors, show password, preserved email, Back.
+- [x] Shared safe-area top plus 16px; scrollable form follows visual viewport; simulated inset and reduced-height checks passed.
+- [x] Tested 375/390px layout, Back, validation, retained email, mocked sign-in/signup/confirmation and Google handoff; real Google authorization, email delivery and physical iPhone keyboard not tested; screenshots provided; not published.
+- [ ] Password reset decision: existing action is coming-soon, awaiting scope confirmation.

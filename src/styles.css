@@ -153,6 +153,9 @@
   }
 
   body {
+    --app-safe-top: calc(env(safe-area-inset-top, 0px) + 16px);
+    padding-top: var(--app-safe-top);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     font-family: "Inter", system-ui, sans-serif;
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
@@ -388,8 +391,17 @@
 
 /* Pages outside a career (landing, sign-in, career list, challenges) share the same look. */
 .ov-page {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--app-safe-top, 16px) - env(safe-area-inset-bottom, 0px));
   background-color: var(--ov-bg);
+}
+
+.auth-page {
+  min-height: calc(var(--auth-height, 100dvh) - var(--app-safe-top, 16px) - env(safe-area-inset-bottom, 0px));
+}
+
+.auth-page input,
+.auth-page button[type="submit"] {
+  scroll-margin-block: 24px;
 }
 
 .ov-page :where(h1, h2, h3, h4) {

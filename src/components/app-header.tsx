@@ -77,7 +77,6 @@ export function AppHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header
       className="ov-header relative z-40 border-b border-ov-line bg-ov-bg"
-      style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="mx-auto flex h-[60px] max-w-6xl flex-nowrap items-center gap-3 px-4 md:h-16 md:px-5">
         <Link to="/karrierer" className="flex min-w-0 shrink-0 items-center gap-2.5">
