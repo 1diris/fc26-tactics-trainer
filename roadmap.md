@@ -133,3 +133,8 @@
 - [x] Shared safe-area top plus 16px; scrollable form follows visual viewport; simulated inset and reduced-height checks passed.
 - [x] Tested 375/390px layout, Back, validation, retained email, mocked sign-in/signup/confirmation and Google handoff; real Google authorization, email delivery and physical iPhone keyboard not tested; screenshots provided; not published.
 - [x] Owner confirmed layout-only: keep the existing password-reset coming-soon message; no reset implementation.
+
+## Pure black app icons
+- [x] Replaced the 180/192/512px icons and favicon with the exact supplied SVGs on #000000; v3 filenames avoid cached icons.
+- [x] Added separate centred 0.66 maskable 192/512px icons and set the manifest background to #000000.
+- [x] Verified dimensions, opacity, exact SVG markup, references and browser loading; not published.
