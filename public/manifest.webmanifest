@@ -4,32 +4,20 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#000000",
+  "background_color": "#0B0B0B",
   "theme_color": "#0B0B0B",
   "icons": [
     {
-      "src": "/__l5e/assets-v1/eb1e9061-8b1e-4e68-8c12-17af4b3b3277/career-chronicles-192-v3-black.png",
+      "src": "/__l5e/assets-v1/1d76eb5d-f2b1-4ad7-af83-fbd8bd22aaac/career-chronicles-192-v2.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/__l5e/assets-v1/6d15f9e6-5ac8-479b-9ef4-dc6881211db5/career-chronicles-512-v3-black.png",
+      "src": "/__l5e/assets-v1/1dbf6d9c-d818-438f-92c0-8f3b9c44c546/career-chronicles-512-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/__l5e/assets-v1/d5e1350d-46cb-4d03-bc4f-51ac56e4244d/career-chronicles-192-maskable-v3-black.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/__l5e/assets-v1/f0469471-1ba5-4f2d-a567-d9305e380248/career-chronicles-512-maskable-v3-black.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ]
 }

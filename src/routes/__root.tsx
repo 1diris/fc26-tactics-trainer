@@ -14,7 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import homeIcon from "@/assets/career-chronicles-180-v3-black.png.asset.json";
+import homeIcon from "@/assets/career-chronicles-180-v2.png.asset.json";
 import shareImage from "@/assets/career-chronicles-preview-v2.png.asset.json";
 
 
@@ -116,8 +116,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         media: "print",
         "data-font-css": "true",
       } as unknown as { rel: string },
-      { rel: "icon", href: "/favicon-v3.svg", type: "image/svg+xml" },
-      { rel: "manifest", href: "/manifest.webmanifest?v=3" },
+      { rel: "icon", href: "/favicon-v2.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=2" },
       {
         rel: "apple-touch-icon",
         href: homeIcon.url,
