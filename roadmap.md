@@ -120,3 +120,9 @@
 - [x] Readings of unsaved, skipped and failed imports are erased with their photos under the 7-day limit; the 26 existing ones go on 4 Jan 2027; an expired open import says so.
 - [x] The 80 squad photos of careers that no longer exist deleted; the daily clean-up removes any such file from now on.
 - [x] Tested on a temporary account; test data removed; not published.
+
+## Exact app logo replacement
+- [x] Replace header, landing and sign-in logo with supplied SVGs; subtitle only on landing and sign-in.
+- [x] Replace favicon, home-screen/app icons, manifest and share image; remove old icon files.
+- [x] Email branding: no sending domain is configured; owner confirmed default emails stay unchanged.
+- [x] Verified exact SVG paths, 28px header, no overflow at 375/390px and desktop; 180/192/512 opaque icons, manifest, favicon and share image; screenshots provided; not published.

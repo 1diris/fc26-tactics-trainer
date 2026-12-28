@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { BrandLogo } from "@/components/brand-logo";
+import shareImage from "@/assets/career-chronicles-preview-v2.png.asset.json";
 
 export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
@@ -28,6 +29,8 @@ export const Route = createFileRoute("/auth")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: `https://careerchronicles.app${shareImage.url}` },
+      { name: "twitter:image", content: `https://careerchronicles.app${shareImage.url}` },
     ],
   }),
   component: AuthPage,
@@ -102,6 +105,7 @@ function AuthPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-6 py-10">
+        <p className="mb-4 text-[13px] text-ov-muted">Your FC Career Mode companion</p>
         <h1>{mode === "login" ? "Sign in" : "Create your account"}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-ov-muted">
           {mode === "login" ? "Open your Career Mode saves." : "Free to use. Your careers are saved to your account."}

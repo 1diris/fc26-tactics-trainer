@@ -14,6 +14,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import homeIcon from "@/assets/career-chronicles-180-v2.png.asset.json";
+import shareImage from "@/assets/career-chronicles-preview-v2.png.asset.json";
 
 
 function NotFoundComponent() {
@@ -85,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "Career Chronicles" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "theme-color", content: "#09090b" },
+      { name: "theme-color", content: "#0B0B0B" },
       { name: "google-site-verification", content: "AtS8cfZGGqbNukD97xAYkw2uUsMfZOv2i8Vwa9svSSs" },
       { title: "Career Chronicles — Career Mode assistant" },
       {
@@ -95,6 +97,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: `https://careerchronicles.app${shareImage.url}` },
+      { name: "twitter:image", content: `https://careerchronicles.app${shareImage.url}` },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -112,11 +116,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         media: "print",
         "data-font-css": "true",
       } as unknown as { rel: string },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/favicon-v2.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=2" },
       {
         rel: "apple-touch-icon",
-        href: "/career-chronicles-icon-2026.png",
+        href: homeIcon.url,
         sizes: "180x180",
         type: "image/png",
       },

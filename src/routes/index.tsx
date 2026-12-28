@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import shareImage from "@/assets/career-chronicles-preview-v2.png.asset.json";
 import { SiteFooter } from "@/components/site-footer";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,6 +24,11 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: `https://careerchronicles.app${shareImage.url}` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Career Chronicles" },
+      { name: "twitter:image", content: `https://careerchronicles.app${shareImage.url}` },
     ],
   }),
   component: Landing,
@@ -111,7 +117,7 @@ function Landing() {
       <main className="mx-auto max-w-[1100px] px-6">
         <section className="grid items-center gap-12 pb-10 pt-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16 lg:pt-24">
           <div>
-            <p className={label}>For EA Sports FC 26 Career Mode</p>
+            <p className={label}>Your FC Career Mode companion</p>
             <h1 className="mt-4 !text-[40px] !font-normal !leading-[1.1] !tracking-[-0.03em] sm:!text-[56px]">
               Manage your career outside the game.
             </h1>

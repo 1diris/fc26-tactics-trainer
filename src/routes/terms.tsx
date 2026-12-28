@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/site-footer";
+import { BrandLogo } from "@/components/brand-logo";
 
 export const Route = createFileRoute("/terms")({
   staticData: { sitemap: true },
@@ -29,7 +30,8 @@ function TermsPage() {
     <div className="ov-page flex min-h-screen flex-col text-ov-text">
       <header className="border-b border-ov-line">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="inline-flex min-h-11 items-center text-[15px] font-medium">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-2.5 text-[15px] font-medium">
+            <BrandLogo size={28} className="h-7 w-7 shrink-0" />
             Career Chronicles
           </Link>
         </div>
