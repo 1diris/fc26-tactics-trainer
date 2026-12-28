@@ -4,8 +4,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0B0B0B",
-  "theme_color": "#0B0B0B",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
   "icons": [
     {
       "src": "/__l5e/assets-v1/1d76eb5d-f2b1-4ad7-af83-fbd8bd22aaac/career-chronicles-192-v2.png",

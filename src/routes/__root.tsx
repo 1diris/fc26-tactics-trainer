@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { APP_BACKGROUND } from "../lib/app-colors";
 import homeIcon from "@/assets/career-chronicles-180-v2.png.asset.json";
 import shareImage from "@/assets/career-chronicles-preview-v2.png.asset.json";
 
@@ -87,7 +88,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "Career Chronicles" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "theme-color", content: "#0B0B0B" },
+      { name: "color-scheme", content: "dark" },
+      { name: "theme-color", content: APP_BACKGROUND },
       { name: "google-site-verification", content: "AtS8cfZGGqbNukD97xAYkw2uUsMfZOv2i8Vwa9svSSs" },
       { title: "Career Chronicles — Career Mode assistant" },
       {
@@ -117,7 +119,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         "data-font-css": "true",
       } as unknown as { rel: string },
       { rel: "icon", href: "/favicon-v2.svg", type: "image/svg+xml" },
-      { rel: "manifest", href: "/manifest.webmanifest?v=2" },
+      { rel: "manifest", href: "/manifest.webmanifest?v=3" },
       {
         rel: "apple-touch-icon",
         href: homeIcon.url,
@@ -143,6 +145,9 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="da">
       <head>
         <HeadContent />
+        {/* Same colour for light and dark phones; head() keeps only one tag per name. */}
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={APP_BACKGROUND} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={APP_BACKGROUND} />
       </head>
       <body>
         {children}

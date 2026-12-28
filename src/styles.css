@@ -72,17 +72,24 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Dark-only football management dashboard palette. */
+/* Dark-only palette. */
 :root {
+  /*
+   * The one page background. html, body, every page shell and the browser
+   * chrome use it; keep it equal to APP_BACKGROUND in src/lib/app-colors.ts
+   * and to the manifest colours (app-colors.test.js checks all three).
+   */
+  --app-bg: #0a0a0a;
+  color-scheme: dark;
   --radius: 0.5rem;
   /* Dashboard surfaces: near-black analytics look. */
-  --dash-bg: oklch(0.145 0.004 285);
-  --dash-card: oklch(0.185 0.004 285);
-  --dash-elevated: oklch(0.215 0.004 285);
-  --dash-border: oklch(0.28 0.005 285);
+  --dash-bg: var(--app-bg);
+  --dash-card: oklch(0.185 0 0);
+  --dash-elevated: oklch(0.215 0 0);
+  --dash-border: oklch(0.28 0 0);
   /* Overview restyle tokens */
-  --ov-bg: #000000;
-  --ov-card: #0a0a0a;
+  --ov-bg: var(--app-bg);
+  --ov-card: oklch(0.19 0 0);
   --ov-border: #222222;
   --ov-line: #1a1a1a;
   --ov-control: #2a2a2a;
@@ -92,43 +99,43 @@
   --ov-warn: #f5a524;
   --ov-danger: #ef4444;
 
-  --background: oklch(0.16 0.012 250);
-  --foreground: oklch(0.95 0.005 250);
-  --card: oklch(0.21 0.014 250);
-  --card-foreground: oklch(0.95 0.005 250);
-  --surface: oklch(0.25 0.016 250);
-  --surface-foreground: oklch(0.95 0.005 250);
-  --popover: oklch(0.21 0.014 250);
-  --popover-foreground: oklch(0.95 0.005 250);
+  --background: var(--app-bg);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(0.21 0 0);
+  --card-foreground: oklch(0.95 0 0);
+  --surface: oklch(0.25 0 0);
+  --surface-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.21 0 0);
+  --popover-foreground: oklch(0.95 0 0);
   --primary: oklch(0.83 0.19 145);
   --primary-foreground: oklch(0.18 0.03 150);
-  --secondary: oklch(0.27 0.016 250);
-  --secondary-foreground: oklch(0.95 0.005 250);
-  --muted: oklch(0.25 0.014 250);
-  --muted-foreground: oklch(0.68 0.014 250);
-  --accent: oklch(0.3 0.02 250);
-  --accent-foreground: oklch(0.95 0.005 250);
+  --secondary: oklch(0.27 0 0);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.25 0 0);
+  --muted-foreground: oklch(0.68 0 0);
+  --accent: oklch(0.3 0 0);
+  --accent-foreground: oklch(0.95 0 0);
   --destructive: oklch(0.62 0.21 25);
-  --destructive-foreground: oklch(0.98 0.005 250);
+  --destructive-foreground: oklch(0.98 0 0);
   --warn: oklch(0.79 0.16 85);
   --warn-foreground: oklch(0.2 0.03 85);
   --success: oklch(0.78 0.17 150);
   --success-foreground: oklch(0.18 0.03 150);
-  --border: oklch(0.3 0.016 250);
-  --input: oklch(0.3 0.016 250);
+  --border: oklch(0.3 0 0);
+  --input: oklch(0.3 0 0);
   --ring: oklch(0.83 0.19 145);
   --chart-1: oklch(0.83 0.19 145);
   --chart-2: oklch(0.75 0.14 230);
   --chart-3: oklch(0.79 0.16 85);
   --chart-4: oklch(0.7 0.18 320);
   --chart-5: oklch(0.68 0.16 25);
-  --sidebar: oklch(0.19 0.013 250);
-  --sidebar-foreground: oklch(0.95 0.005 250);
+  --sidebar: oklch(0.19 0 0);
+  --sidebar-foreground: oklch(0.95 0 0);
   --sidebar-primary: oklch(0.83 0.19 145);
   --sidebar-primary-foreground: oklch(0.18 0.03 150);
-  --sidebar-accent: oklch(0.27 0.016 250);
-  --sidebar-accent-foreground: oklch(0.95 0.005 250);
-  --sidebar-border: oklch(0.3 0.016 250);
+  --sidebar-accent: oklch(0.27 0 0);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(0.3 0 0);
   --sidebar-ring: oklch(0.83 0.19 145);
 }
 
@@ -138,18 +145,19 @@
     scroll-behavior: smooth;
   }
 
-  html,
+  /* The html background also paints the area shown by pull-down and overscroll. */
+  html {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+    background-color: var(--app-bg);
+  }
+
   body {
     width: 100%;
     min-height: 100dvh;
     overflow-x: hidden;
-    background-color: var(--color-background);
-  }
-
-  #root {
-    width: 100%;
-    min-height: 100dvh;
-    background-color: var(--color-background);
+    background-color: var(--app-bg);
   }
 
   body {
@@ -159,28 +167,6 @@
     font-family: "Inter", system-ui, sans-serif;
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
-  }
-
-  /* Scoped dark landing-page look — do not apply globally. */
-  .landing-dark {
-    --background: #000000;
-    --foreground: #ffffff;
-    --card: #0a0a0a;
-    --card-foreground: #ffffff;
-    --border: #222222;
-    --muted-foreground: #8c8c8c;
-    --primary: #16a34a;
-    --primary-foreground: #000000;
-    --landing-divider: #1a1a1a;
-    --landing-border-strong: #2a2a2a;
-    --landing-warning: #f5a524;
-    background-color: var(--background);
-    color: var(--foreground);
-    font-family: "Inter", system-ui, sans-serif;
-  }
-  .landing-dark .font-tight {
-    font-family: "Inter Tight", "Inter", sans-serif;
-    letter-spacing: -0.04em;
   }
 
   h1,
@@ -271,7 +257,7 @@
 .ov-sheet,
 .ov-menu,
 .ov-header {
-  --ov-bg: oklch(0.145 0 0);
+  --ov-bg: var(--app-bg);
   --ov-card: oklch(0.19 0 0);
   --ov-text: oklch(0.95 0 0);
   --ov-muted: oklch(0.71 0 0);

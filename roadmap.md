@@ -133,3 +133,7 @@
 - [x] Shared safe-area top plus 16px; scrollable form follows visual viewport; simulated inset and reduced-height checks passed.
 - [x] Tested 375/390px layout, Back, validation, retained email, mocked sign-in/signup/confirmation and Google handoff; real Google authorization, email delivery and physical iPhone keyboard not tested; screenshots provided; not published.
 - [x] Owner confirmed layout-only: keep the existing password-reset coming-soon message; no reset implementation.
+
+## One page background colour
+- [x] Cause: blue-tinted `--background` in styles.css on html/body; now one shared `--app-bg` (#0a0a0a) for html, body, page shells, theme-color (plain, light, dark) and manifest; color-scheme dark.
+- [x] Checked all eight pages at iPhone width with a temporary account (removed); real Safari pull-down and home-screen app not testable here; not published.
