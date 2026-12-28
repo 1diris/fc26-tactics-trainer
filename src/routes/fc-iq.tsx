@@ -256,7 +256,7 @@ function FcIqPage() {
   const defenders = players.filter((player) => player.focus === "Defend").length;
 
   return (
-    <div className="min-h-screen bg-background text-zinc-100">
+    <div className="min-h-screen bg-background text-neutral-100">
       <div className="mx-auto w-full max-w-7xl px-4 py-8">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -266,13 +266,13 @@ function FcIqPage() {
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
               Tactic Builder &amp; Visualizer
             </h1>
-            <p className="mt-1 max-w-xl text-sm text-zinc-400">
+            <p className="mt-1 max-w-xl text-sm text-neutral-400">
               Build your FC 26 lineup, assign roles and focus per slot, and share the tactic as a code.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge className="border-zinc-800 bg-zinc-900 text-zinc-300">{formation}</Badge>
-            <Badge className="border-zinc-800 bg-zinc-900 text-zinc-300">
+            <Badge className="border-neutral-800 bg-neutral-900 text-neutral-300">{formation}</Badge>
+            <Badge className="border-neutral-800 bg-neutral-900 text-neutral-300">
               <Shield className="mr-1 h-3 w-3" /> {defenders} defensive
             </Badge>
             <Badge className="border-lime-500/30 bg-lime-500/10 text-lime-400">
@@ -284,12 +284,12 @@ function FcIqPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Pitch */}
           <section className="lg:col-span-7">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+            <div className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-neutral-200">
                   <Users className="h-4 w-4 text-lime-400" /> Lineup
                 </h2>
-                <span className="text-xs text-zinc-500">Click a player to edit</span>
+                <span className="text-xs text-neutral-500">Click a player to edit</span>
               </div>
               <Pitch
                 players={players}
@@ -304,9 +304,9 @@ function FcIqPage() {
 
           {/* Config */}
           <section className="lg:col-span-5">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+            <div className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
               <Tabs value={tab} onValueChange={setTab}>
-                <TabsList className="grid w-full grid-cols-3 bg-zinc-950">
+                <TabsList className="grid w-full grid-cols-3 bg-neutral-950">
                   <TabsTrigger value="team">Team tactics</TabsTrigger>
                   <TabsTrigger value="player">Player role</TabsTrigger>
                   <TabsTrigger value="export">Export</TabsTrigger>
@@ -316,7 +316,7 @@ function FcIqPage() {
                 <TabsContent value="team" className="mt-4 space-y-5">
                   <Field label="Formation">
                     <Select value={formation} onValueChange={changeFormation}>
-                      <SelectTrigger className="border-zinc-800 bg-zinc-950">
+                      <SelectTrigger className="border-neutral-800 bg-neutral-950">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -331,7 +331,7 @@ function FcIqPage() {
 
                   <Field label="Build-up Style">
                     <Select value={buildUp} onValueChange={setBuildUp}>
-                      <SelectTrigger className="border-zinc-800 bg-zinc-950">
+                      <SelectTrigger className="border-neutral-800 bg-neutral-950">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -358,25 +358,25 @@ function FcIqPage() {
                         {defensive}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-zinc-400">{defensiveLabel(defensive)}</p>
+                    <p className="mt-1 text-xs text-neutral-400">{defensiveLabel(defensive)}</p>
                   </Field>
                 </TabsContent>
 
                 {/* Player */}
                 <TabsContent value="player" className="mt-4 space-y-5">
-                  <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2">
+                  <div className="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2">
                     <div>
                       <p className="text-lg font-bold text-lime-400">{selected.pos}</p>
-                      <p className="text-xs text-zinc-400">{selected.role}</p>
+                      <p className="text-xs text-neutral-400">{selected.role}</p>
                     </div>
-                    <Badge className="border-zinc-800 bg-zinc-900 text-zinc-300">
+                    <Badge className="border-neutral-800 bg-neutral-900 text-neutral-300">
                       {selected.mastery === "base" ? "Standard" : `Role (${selected.mastery})`}
                     </Badge>
                   </div>
 
                   <Field label="Role">
                     <Select value={selected.role} onValueChange={setRole}>
-                      <SelectTrigger className="border-zinc-800 bg-zinc-950">
+                      <SelectTrigger className="border-neutral-800 bg-neutral-950">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -403,7 +403,7 @@ function FcIqPage() {
                             className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                               active
                                 ? "border-lime-400 bg-lime-500/15 text-lime-300 ring-1 ring-lime-400"
-                                : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700"
+                                : "border-neutral-800 bg-neutral-950 text-neutral-300 hover:border-neutral-700"
                             } ${enabled ? "" : "cursor-not-allowed opacity-35"}`}
                           >
                             {focus}
@@ -411,7 +411,7 @@ function FcIqPage() {
                         );
                       })}
                     </div>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-neutral-500">
                       Only focuses that fit {selected.role} can be selected.
                     </p>
                   </Field>
@@ -432,7 +432,7 @@ function FcIqPage() {
                           className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                             selected.mastery === value
                               ? "border-lime-400 bg-lime-500/15 text-lime-300 ring-1 ring-lime-400"
-                              : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700"
+                              : "border-neutral-800 bg-neutral-950 text-neutral-300 hover:border-neutral-700"
                           }`}
                         >
                           {label}
@@ -446,13 +446,13 @@ function FcIqPage() {
                 <TabsContent value="export" className="mt-4 space-y-5">
                   <Field label="Your tactic code">
                     <div className="flex items-center gap-2">
-                      <code className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-lime-400">
+                      <code className="flex-1 rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2 font-mono text-sm text-lime-400">
                         {code}
                       </code>
                       <Button
                         variant="outline"
                         size="icon"
-                        className="border-zinc-800 bg-zinc-950"
+                        className="border-neutral-800 bg-neutral-950"
                         onClick={() => {
                           setCode(randomCode());
                           toast.success("New code generated");
@@ -465,7 +465,7 @@ function FcIqPage() {
                   </Field>
 
                   <Button
-                    className="w-full bg-lime-500 text-zinc-950 hover:bg-lime-400"
+                    className="w-full bg-lime-500 text-neutral-950 hover:bg-lime-400"
                     onClick={copyCode}
                   >
                     <Copy className="mr-2 h-4 w-4" /> Copy Tactic Code
@@ -477,11 +477,11 @@ function FcIqPage() {
                         value={importCode}
                         onChange={(event) => setImportCode(event.target.value)}
                         placeholder="#fc26-k8X9"
-                        className="border-zinc-800 bg-zinc-950"
+                        className="border-neutral-800 bg-neutral-950"
                       />
                       <Button
                         variant="outline"
-                        className="border-zinc-800 bg-zinc-950"
+                        className="border-neutral-800 bg-neutral-950"
                         onClick={importTactic}
                       >
                         <Download className="mr-2 h-4 w-4" /> Import
@@ -489,8 +489,8 @@ function FcIqPage() {
                     </div>
                   </Field>
 
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-400">
-                    <p className="mb-2 flex items-center gap-2 font-medium text-zinc-200">
+                  <div className="rounded-xl border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400">
+                    <p className="mb-2 flex items-center gap-2 font-medium text-neutral-200">
                       <ClipboardCopy className="h-3.5 w-3.5 text-lime-400" /> Summary
                     </p>
                     <ul className="space-y-1">
@@ -524,7 +524,7 @@ function hash(value: string) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{label}</p>
       {children}
     </div>
   );
@@ -540,7 +540,7 @@ function Pitch({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-zinc-800 bg-[radial-gradient(ellipse_at_center,#123a1e_0%,#0a1f11_60%,#08150c_100%)]">
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-neutral-800 bg-[radial-gradient(ellipse_at_center,#123a1e_0%,#0a1f11_60%,#08150c_100%)]">
       {/* stripes */}
       <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(180deg,rgba(255,255,255,0.05)_0_8%,transparent_8%_16%)]" />
       {/* markings */}
@@ -566,20 +566,20 @@ function Pitch({
             <span
               className={`relative flex h-11 w-11 items-center justify-center rounded-full border text-xs font-bold transition-all ${
                 active
-                  ? "border-lime-400 bg-lime-500 text-zinc-950 shadow-[0_0_22px_rgba(163,230,53,0.65)] ring-2 ring-lime-400"
-                  : "border-zinc-700 bg-zinc-900/90 text-zinc-100 hover:border-lime-400/60"
+                  ? "border-lime-400 bg-lime-500 text-neutral-950 shadow-[0_0_22px_rgba(163,230,53,0.65)] ring-2 ring-lime-400"
+                  : "border-neutral-700 bg-neutral-900/90 text-neutral-100 hover:border-lime-400/60"
               }`}
             >
               {player.pos}
               {player.mastery !== "base" && (
-                <span className="absolute -right-1 -top-1 rounded-full border border-lime-400/60 bg-zinc-950 px-1 text-[9px] font-bold text-lime-400">
+                <span className="absolute -right-1 -top-1 rounded-full border border-lime-400/60 bg-neutral-950 px-1 text-[9px] font-bold text-lime-400">
                   {player.mastery}
                 </span>
               )}
             </span>
             <span
               className={`max-w-[86px] truncate rounded px-1 text-[10px] leading-tight ${
-                active ? "text-lime-300" : "text-zinc-300"
+                active ? "text-lime-300" : "text-neutral-300"
               }`}
             >
               {player.role}
