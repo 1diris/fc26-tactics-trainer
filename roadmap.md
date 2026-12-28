@@ -132,4 +132,4 @@
 - [x] Clean email sign-in/sign-up, field errors, show password, preserved email, Back.
 - [x] Shared safe-area top plus 16px; scrollable form follows visual viewport; simulated inset and reduced-height checks passed.
 - [x] Tested 375/390px layout, Back, validation, retained email, mocked sign-in/signup/confirmation and Google handoff; real Google authorization, email delivery and physical iPhone keyboard not tested; screenshots provided; not published.
-- [ ] Password reset decision: existing action is coming-soon, awaiting scope confirmation.
+- [x] Owner confirmed layout-only: keep the existing password-reset coming-soon message; no reset implementation.
