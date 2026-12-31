@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as FcIqRouteImport } from './routes/fc-iq'
+import { Route as Fc27ExampleRouteImport } from './routes/fc27-example'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -48,6 +49,11 @@ const AuthRoute = AuthRouteImport.update({
 const FcIqRoute = FcIqRouteImport.update({
   id: '/fc-iq',
   path: '/fc-iq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Fc27ExampleRoute = Fc27ExampleRouteImport.update({
+  id: '/fc27-example',
+  path: '/fc27-example',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/fc-iq': typeof FcIqRoute
+  '/fc27-example': typeof Fc27ExampleRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/fc-iq': typeof FcIqRoute
+  '/fc27-example': typeof Fc27ExampleRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/fc-iq': typeof FcIqRoute
+  '/fc27-example': typeof Fc27ExampleRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/fc-iq'
+    | '/fc27-example'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/fc-iq'
+    | '/fc27-example'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/fc-iq'
+    | '/fc27-example'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
@@ -289,6 +301,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   FcIqRoute: typeof FcIqRoute
+  Fc27ExampleRoute: typeof Fc27ExampleRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
@@ -325,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/fc-iq'
       fullPath: '/fc-iq'
       preLoaderRoute: typeof FcIqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fc27-example': {
+      id: '/fc27-example'
+      path: '/fc27-example'
+      fullPath: '/fc27-example'
+      preLoaderRoute: typeof Fc27ExampleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -499,6 +519,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   FcIqRoute: FcIqRoute,
+  Fc27ExampleRoute: Fc27ExampleRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
