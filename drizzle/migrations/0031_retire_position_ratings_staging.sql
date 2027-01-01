@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.fc_position_ratings_staging IS 'DEPRECATED: import staging for fc_players.position_ratings; not used by the app.';

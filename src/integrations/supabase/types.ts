@@ -207,6 +207,7 @@ export type Database = {
           pace: number | null
           passing: number | null
           physic: number | null
+          position_ratings: Json | null
           positions: string[]
           potential: number | null
           preferred_foot: string | null
@@ -241,6 +242,7 @@ export type Database = {
           pace?: number | null
           passing?: number | null
           physic?: number | null
+          position_ratings?: Json | null
           positions?: string[]
           potential?: number | null
           preferred_foot?: string | null
@@ -274,6 +276,7 @@ export type Database = {
           pace?: number | null
           passing?: number | null
           physic?: number | null
+          position_ratings?: Json | null
           positions?: string[]
           potential?: number | null
           preferred_foot?: string | null
@@ -286,6 +289,22 @@ export type Database = {
           wage_eur?: number | null
           weak_foot?: number | null
           weight_kg?: number | null
+        }
+        Relationships: []
+      }
+      fc_position_ratings_staging: {
+        Row: {
+          external_id: number
+          ratings: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          external_id: number
+          ratings: NonNullable<Json>
+        }
+        Update: {
+          external_id?: number
+          ratings?: NonNullable<Json>
         }
         Relationships: []
       }

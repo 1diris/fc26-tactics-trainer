@@ -211,6 +211,20 @@
       "when": 1798414180260,
       "tag": "0029_expire_import_readings_and_orphan_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798796078541,
+      "tag": "0030_fc_players_position_ratings",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798796140324,
+      "tag": "0031_retire_position_ratings_staging",
+      "breakpoints": true
     }
   ]
 }
