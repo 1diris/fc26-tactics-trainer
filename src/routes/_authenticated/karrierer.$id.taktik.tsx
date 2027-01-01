@@ -53,6 +53,10 @@ import { biggestSquadNeed, needCoverText, NO_URGENT_NEEDS, savedPositions } from
 import { TACTICAL_VISIONS } from "@/lib/tactical-visions";
 import { TacticLoadGuard } from "@/lib/tactic-load-guard";
 import { pitchPlayerName } from "@/lib/pitch-display-name";
+import { coverAt, coverLabel, coveringPlayers, ratingAt, slotBackups } from "@/lib/position-cover";
+import { depthLayout } from "@/lib/depth-layout";
+
+const PITCH_VIEW_KEY = "cc:tactics-pitch-view";
 
 export const Route = createFileRoute("/_authenticated/karrierer/$id/taktik")({
   staticData: { sitemap: false },
@@ -111,6 +115,23 @@ function TacticsPage() {
   const [activeVision, setActiveVision] = useState<string | null>(null);
   const [importCode, setImportCode] = useState("");
   const [benchSearch, setBenchSearch] = useState("");
+  // Starts as "Starting XI" on the server and the first render; the saved choice is read afterwards.
+  const [pitchView, setPitchViewState] = useState<"xi" | "depth">("xi");
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(PITCH_VIEW_KEY) === "depth") setPitchViewState("depth");
+    } catch {
+      // Storage unavailable: keep the default.
+    }
+  }, []);
+  function setPitchView(next: "xi" | "depth") {
+    setPitchViewState(next);
+    try {
+      window.localStorage.setItem(PITCH_VIEW_KEY, next);
+    } catch {
+      // Storage unavailable: the choice lasts for this visit only.
+    }
+  }
   const [benchSort, setBenchSort] = useState<"ovr" | "age" | "position" | "name">("ovr");
 
   useEffect(() => {
@@ -383,9 +404,20 @@ function TacticsPage() {
     });
   }, [bench, benchSearch, benchSort]);
 
+  // Backups per slot and the spacing for the Depth view (derived, nothing stored).
+  const backupsBySlot = slotBackups(shape.slots, lineup, rows);
+  const depthSpacing = depthLayout(shape.slots);
+
   const nodes: PitchNode[] = shape.slots.map((slot) => {
     const row = lineup[slot.id] ? rowById.get(lineup[slot.id]!) : undefined;
+    const spacing = depthSpacing.slots[slot.id];
     return {
+      backups: (backupsBySlot[slot.id]?.shown ?? []).map((backup) => ({
+        id: backup.row.player.id,
+        name: pitchPlayerName(backup.row.player.name),
+        rating: backup.cover.rating,
+      })),
+      ...(spacing ? { depthY: spacing.y, depthWidth: spacing.width } : {}),
       id: slot.id,
       position: slot.position,
       x: slot.x,
@@ -394,7 +426,7 @@ function TacticsPage() {
       playerName: row ? pitchPlayerName(row.player.name) : null,
       playerFullName: row?.player.name ?? null,
       faceUrl: row?.fc?.face_url ?? null,
-      overall: row?.current?.overall ?? null,
+      overall: row ? ratingAt(row, slot.position) : null,
       roleLabel: findRole(slot.position, roles[slot.id]?.role)?.label ?? "—",
       mastery: roles[slot.id]?.mastery ?? "base",
       fit: row ? positionFit(slot.position, row.position) : null,
@@ -436,9 +468,9 @@ function TacticsPage() {
   // --- Depth chart + recommendation (derived, nothing stored) ---
   const depthRows = shape.slots.map((slot) => {
     const row = lineup[slot.id] ? rowById.get(lineup[slot.id]!) : undefined;
-    // Loaned-out players are at another club and give no cover.
-    const backups = bench.filter((b) => !b.onLoan && positionFit(slot.position, b.position) !== "out").length;
-    return { slot, row, ovr: row?.current?.overall ?? null, backups };
+    // Every backup for the position; the starter is rated for this slot.
+    const backups = backupsBySlot[slot.id]?.total ?? 0;
+    return { slot, row, ovr: row ? ratingAt(row, slot.position) : null, backups };
   });
   const topXiOvr = Math.max(0, ...depthRows.map((d) => d.ovr ?? 0));
   const filledOvrs = depthRows.map((d) => d.ovr).filter((v): v is number => v !== null);
@@ -448,7 +480,7 @@ function TacticsPage() {
       .filter(
         (d) =>
           d.row &&
-          (positionFit(d.slot.position, d.row.position) === "out" ||
+          ((positionFit(d.slot.position, d.row.position) === "out" && !coverAt(d.row, d.slot.position)) ||
             (d.ovr !== null && d.ovr === lowestXiOvr && lowestXiOvr < topXiOvr)),
       )
       .map((d) => d.slot.id),
@@ -536,7 +568,29 @@ function TacticsPage() {
 
       {/* 1. Pitch */}
       <section aria-label="Pitch" className="mx-auto w-full max-w-[560px]">
+        <div role="group" aria-label="Pitch view" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-ov-line p-1">
+          {(
+            [
+              ["xi", "Starting XI"],
+              ["depth", "Depth"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={pitchView === value}
+              onClick={() => setPitchView(value)}
+              className={`min-h-11 rounded-lg text-[15px] transition-colors duration-200 ${
+                pitchView === value ? "bg-ov-control text-ov-text" : "text-ov-muted hover:text-ov-text"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <PitchView
+          depth={pitchView === "depth"}
+          depthHeight={depthSpacing.height}
           nodes={pitchNodes}
           selectedId={activeSlot}
           onSelect={(slotId) => {
@@ -1068,7 +1122,8 @@ function TacticsPage() {
                   {activeSlotShape.position}
                   {(() => {
                     const r = rowById.get(lineup[activeSlotShape.id] ?? "");
-                    return r ? ` · ${r.player.name}${r.current?.overall != null ? ` (${r.current.overall})` : ""}` : " · Empty";
+                    const rating = r ? ratingAt(r, activeSlotShape.position) : null;
+                    return r ? ` · ${r.player.name}${rating != null ? ` (${rating})` : ""}` : " · Empty";
                   })()}
                 </SheetTitle>
                 <SheetDescription className="text-[13px] text-ov-muted">Choose player, role and focus.</SheetDescription>
@@ -1080,6 +1135,8 @@ function TacticsPage() {
                   rows={rows}
                   usedIds={usedIds}
                   selectedId={lineup[activeSlotShape.id] ?? null}
+                  backupCount={backupsBySlot[activeSlotShape.id]?.total ?? 0}
+                  careerId={id}
                   onPick={(playerId) => assign(activeSlotShape.id, playerId)}
                 />
                 <RoleEditor
@@ -1131,21 +1188,28 @@ function SlotPicker({
   rows,
   usedIds,
   selectedId,
+  backupCount,
+  careerId,
   onPick,
 }: {
+  backupCount: number;
+  careerId: string;
   slotPosition: string;
   rows: SquadRow[];
   usedIds: Set<string>;
   selectedId: string | null;
   onPick: (playerId: string | null) => void;
 }) {
-  const sorted = [...rows].sort((a, b) => {
-    const fitA = positionFit(slotPosition, a.position);
-    const fitB = positionFit(slotPosition, b.position);
-    const rank = { natural: 0, ok: 1, out: 2 } as const;
-    if (rank[fitA] !== rank[fitB]) return rank[fitA] - rank[fitB];
-    return (b.current?.overall ?? 0) - (a.current?.overall ?? 0);
-  });
+  // Players covering this position first, by their rating here; everyone else stays selectable below.
+  const covering = coveringPlayers(rows, slotPosition);
+  const coveringIds = new Set(covering.map((entry) => entry.row.player.id));
+  const sorted = [
+    ...covering.map((entry) => ({ row: entry.row, rating: entry.cover.rating, covers: true })),
+    ...rows
+      .filter((row) => !coveringIds.has(row.player.id))
+      .sort((a, b) => (b.current?.overall ?? -1) - (a.current?.overall ?? -1) || a.player.name.localeCompare(b.player.name))
+      .map((row) => ({ row, rating: row.current?.overall ?? null, covers: false })),
+  ];
 
   return (
     <div>
@@ -1157,9 +1221,21 @@ function SlotPicker({
           </button>
         )}
       </div>
+      {backupCount === 0 && (
+        <div className="flex min-h-11 items-center justify-between gap-3 pb-2 text-[15px]">
+          <p className="text-ov-warn">No backup in your squad.</p>
+          <Link
+            to="/karrierer/$id/marked"
+            params={{ id: careerId }}
+            search={{ position: slotPosition } as never}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-ov-text underline-offset-4 hover:underline"
+          >
+            Find {slotPosition} <ArrowRight className="size-4 text-ov-muted" aria-hidden />
+          </Link>
+        </div>
+      )}
       <ul className="max-h-72 overflow-y-auto border-t border-ov-line">
-        {sorted.map((row) => {
-          const fit = positionFit(slotPosition, row.position);
+        {sorted.map(({ row, rating, covers }) => {
           return (
             <li key={row.player.id} className="border-b border-ov-line">
               <button
@@ -1178,13 +1254,11 @@ function SlotPicker({
                     )}
                   </span>
                   <span className="block text-[13px] text-ov-muted">
-                    {row.position ?? "–"}{row.onLoan ? " · On loan" : ""} ·{" "}
-                    <span className={fit === "natural" ? "" : "text-ov-warn"}>
-                      {fit === "natural" ? "natural" : fit === "ok" ? "ok" : "out of pos."}
-                    </span>
+                    <span className={covers ? "" : "text-ov-warn"}>{coverLabel(row, slotPosition)}</span>
+                    {row.onLoan ? " · On loan" : ""}
                   </span>
                 </span>
-                <span className="shrink-0 tabular-nums">{row.current?.overall ?? "–"}</span>
+                <span className="shrink-0 tabular-nums">{rating ?? "–"}</span>
               </button>
             </li>
           );

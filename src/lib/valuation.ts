@@ -15,6 +15,8 @@ export type FcOriginal = {
   club_name: string | null;
   league_name: string | null;
   face_url: string | null;
+  /** FC 26 base rating per position; only the career data query loads it. */
+  position_ratings?: Record<string, number> | null;
 };
 
 export type ValuationInput = {

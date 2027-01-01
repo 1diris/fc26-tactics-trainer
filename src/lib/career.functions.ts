@@ -415,7 +415,7 @@ export const getCareerData = createServerFn({ method: "GET" })
       const { data: fcRows } = await supabase
         .from("fc_players")
         .select(
-          "id, external_id, short_name, long_name, positions, overall, potential, value_eur, wage_eur, age, club_name, league_name, face_url",
+          "id, external_id, short_name, long_name, positions, overall, potential, value_eur, wage_eur, age, club_name, league_name, face_url, position_ratings",
         )
         .in("id", fcIds);
       fcPlayers = (fcRows ?? []) as FcOriginal[];

@@ -17,6 +17,11 @@ export type PitchNode = {
   fit: Fit | null;
   /** Ring colour: top rated (green), weak spot (orange) or normal (grey). */
   tone?: "top" | "weak" | "normal";
+  /** Depth view: up to two backups for this slot, rated for its position. */
+  backups?: { id: string; name: string; rating: number | null }[];
+  /** Depth view: adjusted vertical position and label width, in %. */
+  depthY?: number;
+  depthWidth?: number;
 };
 
 export type DropPayload = {
@@ -37,11 +42,16 @@ export function PitchView({
   selectedId,
   onSelect,
   onDropOnSlot,
+  depth = false,
+  depthHeight,
 }: {
   nodes: PitchNode[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDropOnSlot: (targetSlotId: string, payload: DropPayload) => void;
+  /** Show the backups under every slot, on a taller pitch. */
+  depth?: boolean;
+  depthHeight?: number;
 }) {
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
 
@@ -60,7 +70,10 @@ export function PitchView({
   }
 
   return (
-    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-ov-card">
+    <div
+      className={`relative w-full overflow-hidden rounded-xl bg-ov-card ${depth ? "" : "aspect-[3/4]"}`}
+      style={depth ? { height: depthHeight ?? 760 } : undefined}
+    >
       <div className={`${LINE} inset-3 rounded-sm border`} />
       <div className={`${LINE} inset-x-3 top-1/2 border-t`} />
       <div className={`${LINE} left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border`} />
@@ -94,7 +107,11 @@ export function PitchView({
             onDragLeave={() => setDragOverSlot((prev) => (prev === node.id ? null : prev))}
             onDrop={(event) => handleDrop(node.id, event)}
             title={node.playerFullName ? `${node.playerFullName} · ${node.position} · ${node.roleLabel}` : node.position}
-            style={{ left: `${node.x}%`, bottom: `${node.y}%` }}
+            style={
+              depth
+                ? { left: `${node.x}%`, bottom: `${node.depthY ?? node.y}%`, width: `${node.depthWidth ?? 24}%` }
+                : { left: `${node.x}%`, bottom: `${node.y}%` }
+            }
             className={`absolute flex -translate-x-1/2 translate-y-1/2 flex-col items-center gap-1 focus:outline-none ${
               occupied ? "cursor-grab active:cursor-grabbing" : ""
             }`}
@@ -111,9 +128,20 @@ export function PitchView({
                 </span>
               )}
             </span>
-            <span className={`max-w-[90px] truncate text-xs leading-tight ${occupied ? "text-ov-text" : "text-ov-muted"}`}>
+            <span className={`${depth ? "max-w-full" : "max-w-[90px]"} truncate text-xs leading-tight ${occupied ? "text-ov-text" : "text-ov-muted"}`}>
               {node.playerName ?? "Empty"}
             </span>
+            {depth && (
+              <span className="-mt-0.5 flex w-full flex-col items-center text-[12px] leading-4" data-testid="slot-backups">
+                {(node.backups ?? []).map((backup) => (
+                  <span key={backup.id} className="flex max-w-full justify-center gap-1 text-ov-muted">
+                    <span className="min-w-0 truncate">{backup.name}</span>
+                    <span className="shrink-0 tabular-nums">{backup.rating ?? "–"}</span>
+                  </span>
+                ))}
+                {(node.backups ?? []).length === 0 && <span className="whitespace-nowrap text-ov-warn">No backup</span>}
+              </span>
+            )}
           </button>
         );
       })}
